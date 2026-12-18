@@ -2755,6 +2755,38 @@ checkAntigravityHealth();
 // ============================================================================
 const LS_PROJECTS_KEY = "pixeldance_projects_v1";
 const LS_ACTIVE_ID_KEY = "pixeldance_active_project_v1";
+const LS_UI_THEME_KEY = "pixeldance_ui_theme_v1";
+
+const themeBtn = document.getElementById("theme-btn");
+
+function setDarkUiMode(isDark) {
+  document.body.classList.toggle("dark-ui", isDark);
+  if (themeBtn) {
+    themeBtn.textContent = isDark ? "LIGHT UI" : "DARK UI";
+    themeBtn.classList.toggle("is-active", isDark);
+  }
+  try {
+    localStorage.setItem(LS_UI_THEME_KEY, isDark ? "dark" : "light");
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+if (themeBtn) {
+  themeBtn.addEventListener("click", () => {
+    setDarkUiMode(!document.body.classList.contains("dark-ui"));
+  });
+}
+
+(() => {
+  try {
+    if (localStorage.getItem(LS_UI_THEME_KEY) === "dark") {
+      setDarkUiMode(true);
+    }
+  } catch {
+    // Ignore
+  }
+})();
 
 const projectSelectEl = document.getElementById("project-select");
 const newProjectBtn = document.getElementById("new-project-btn");
@@ -3096,6 +3128,11 @@ window.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
     e.preventDefault();
     saveActiveProject();
+  } else if (
+    e.key.toLowerCase() === "d" &&
+    !["TEXTAREA", "INPUT", "SELECT"].includes(e.target?.tagName)
+  ) {
+    setDarkUiMode(!document.body.classList.contains("dark-ui"));
   } else if (e.key === "Escape" && !codeModalEl.hidden) {
     closeCodeModal();
   }

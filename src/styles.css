@@ -620,6 +620,11 @@ body.clean-mode .exit-clean-btn {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  flex: 1;
+}
+
+.brand-theme-btn {
+  flex-shrink: 0;
 }
 
 .brand-name {
@@ -1344,6 +1349,228 @@ body.clean-mode .exit-clean-btn {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* ============================================================================
+   PIXELDANCE DARK UI MODE (body.dark-ui)
+   ============================================================================ */
+body.dark-ui {
+  --bg-page: #080d14;
+  --ink: #edf4fc;
+  --ink-muted: #8ca3ba;
+  --card-bg: #0f1724;
+  --sub-bg: #080d15;
+  --border-soft: #22354f;
+  background-color: var(--bg-page);
+  background-image: radial-gradient(#1a293d 1.5px, transparent 1.5px);
+}
+
+body.dark-ui .stage-frame {
+  border-color: #2b4263;
+  box-shadow: 5px 5px 0 #000000;
+}
+
+body.dark-ui .cmy-dither-bar {
+  border-bottom-color: #000000;
+}
+
+body.dark-ui .brand-logo {
+  border-color: #2b4263;
+}
+
+body.dark-ui .setting-card {
+  border-color: #283c59;
+  box-shadow: 4px 4px 0 #000000;
+}
+
+body.dark-ui .card-header {
+  border-bottom-color: #1c2c42;
+}
+
+body.dark-ui .card-badge {
+  color: #0c131a;
+  border-color: #000000;
+}
+
+body.dark-ui .ctrl-btn,
+body.dark-ui .ctrl-select,
+body.dark-ui .ag-chip,
+body.dark-ui .project-name-input,
+body.dark-ui .ag-textarea {
+  background: #131e30;
+  color: #edf4fc;
+  border-color: #2d4466;
+}
+
+body.dark-ui .ctrl-btn:hover,
+body.dark-ui .ag-chip:hover {
+  background: #1a2a42;
+  border-color: var(--cmy-y);
+  color: var(--cmy-y);
+}
+
+body.dark-ui .ctrl-btn.ctrl-primary {
+  background: var(--cmy-y);
+  color: #0c131a;
+  border-color: #000000;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+body.dark-ui .ctrl-btn.ctrl-primary:hover {
+  background: var(--cmy-m);
+  color: #ffffff;
+}
+
+body.dark-ui .ctrl-render {
+  background: var(--cmy-c);
+  color: #0c131a;
+  border-color: #000000;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+body.dark-ui .ctrl-render:hover {
+  background: var(--cmy-m);
+  color: #ffffff;
+}
+
+body.dark-ui .toggle-card {
+  background: #0c1420;
+  border-color: #223550;
+  color: #7e97b3;
+}
+
+body.dark-ui .toggle-card .status-led {
+  background: #1e2e47;
+  border-color: #3f5b82;
+}
+
+body.dark-ui .toggle-card.is-active {
+  background: #07222b;
+  border-color: var(--cmy-c);
+  color: #eef9ff;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+body.dark-ui .toggle-card.is-active .status-led {
+  background: var(--cmy-c);
+  border-color: #ffffff;
+}
+
+body.dark-ui .res-btn {
+  background: #0c1420;
+  border-color: #223550;
+}
+
+body.dark-ui .res-btn.is-active {
+  background: #231b04;
+  border-color: var(--cmy-y);
+  box-shadow: 2px 2px 0 #000000;
+}
+
+body.dark-ui .res-btn.is-active .res-name,
+body.dark-ui .res-btn.is-active .res-dim {
+  color: var(--cmy-y);
+}
+
+body.dark-ui .scrub-slider::-webkit-slider-runnable-track {
+  background: #18253a;
+  border-color: #355078;
+}
+
+body.dark-ui .scrub-slider::-webkit-slider-thumb {
+  border-color: #ffffff;
+}
+
+body.dark-ui .beat-tick {
+  background: rgba(140, 163, 186, 0.35);
+}
+
+body.dark-ui .ag-model-item {
+  background: #0c1420;
+  border-color: #223550;
+}
+
+body.dark-ui .ag-model-item:hover,
+body.dark-ui .ag-model-item.selected {
+  background: #072029;
+  border-color: var(--cmy-c);
+  box-shadow: 2px 2px 0 #000000;
+}
+
+body.dark-ui .ag-model-tag {
+  background: #131e30;
+  border-color: #355078;
+  color: #9cb4cc;
+}
+
+body.dark-ui .ag-model-tag.is-current {
+  background: var(--cmy-y);
+  color: #0c131a;
+  border-color: #000000;
+}
+
+body.dark-ui .ag-kv-val.is-cyan {
+  color: var(--cmy-c);
+}
+
+body.dark-ui .ag-chat-log {
+  background: #060a11;
+  border-color: #1c2c42;
+}
+
+body.dark-ui .ag-msg {
+  background: #0f1827;
+  border-color: #273c5c;
+  color: #dceaf7;
+}
+
+body.dark-ui .ag-msg-user {
+  background: #071e26;
+  border-color: var(--cmy-c);
+  box-shadow: 2px 2px 0 #000000;
+}
+
+body.dark-ui .ag-msg-user .ag-msg-role {
+  color: var(--cmy-c);
+}
+
+body.dark-ui .ag-msg-agent {
+  background: #1c1606;
+  border-color: var(--cmy-y);
+  box-shadow: 2px 2px 0 #000000;
+}
+
+body.dark-ui .ag-msg-agent .ag-msg-role {
+  color: var(--cmy-y);
+}
+
+body.dark-ui .ag-msg-err {
+  background: #240814;
+  border-color: var(--cmy-m);
+  box-shadow: 2px 2px 0 #000000;
+}
+
+body.dark-ui .ag-mode-btn.is-active {
+  background: var(--cmy-y);
+  color: #0c131a;
+  border-color: #000000;
+}
+
+body.dark-ui .ag-start-btn {
+  background: var(--cmy-m);
+  color: #ffffff;
+  border-color: #000000;
+  box-shadow: 2px 2px 0 #000000;
+}
+
+body.dark-ui .ag-start-btn:hover {
+  background: var(--cmy-y);
+  color: #0c131a;
+}
+
+body.dark-ui .code-editor {
+  background: #050910;
+  border-color: #2d4466;
 }
 
 @media (max-width: 1120px) {
