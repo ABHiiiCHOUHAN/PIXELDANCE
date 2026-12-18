@@ -1,0 +1,195 @@
+{
+  "schema": "pixeldance.pdpv.v1",
+  "id": "ostrich-egg",
+  "name": "I Stood On An Egg?!",
+  "bpm": 120,
+  "duration": 10,
+  "topicBanner": "I STOOD ON AN EGG?!",
+  "scene": {
+    "id": "ostrich-egg",
+    "rigs": [
+      "hook",
+      "story",
+      "twist",
+      "question"
+    ],
+    "timelineSegments": [
+      {
+        "start": 0,
+        "end": 3,
+        "rig": "hook",
+        "mode": "01 HOOK"
+      },
+      {
+        "start": 3,
+        "end": 7,
+        "rig": "story",
+        "mode": "02 STORY"
+      },
+      {
+        "start": 7,
+        "end": 11,
+        "rig": "twist",
+        "mode": "03 TWIST"
+      },
+      {
+        "start": 11,
+        "end": 15,
+        "rig": "question",
+        "mode": "04 QUESTION"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-18T20:19:45.445347+00:00",
+  "settings": {
+    "audioEnabled": true,
+    "renderResolution": "2k",
+    "safeZoneVisible": false,
+    "layerVisibility": {
+      "banner": true,
+      "speed": false,
+      "temp": false,
+      "pop": true,
+      "sleep": false,
+      "ladder": false,
+      "callout": true,
+      "captions": true
+    }
+  },
+  "storyboard": {
+    "voiceoverCues": [
+      {
+        "start": 0,
+        "end": 3,
+        "lines": [
+          "\"I literally stood on a fresh egg",
+          "with my full weight... nothing happened.\""
+        ]
+      },
+      {
+        "start": 3,
+        "end": 7,
+        "lines": [
+          "\"This 3-lb ostrich egg survived",
+          "the African wild & stampedes.\""
+        ]
+      },
+      {
+        "start": 7,
+        "end": 11,
+        "lines": [
+          "\"We needed a power drill to open it\u2014",
+          "24 chicken eggs' worth of food!\""
+        ]
+      },
+      {
+        "start": 11,
+        "end": 15,
+        "lines": [
+          "\"It takes 2 hours just to boil.",
+          "Could you finish this alone?\""
+        ]
+      }
+    ],
+    "popCues": [
+      {
+        "start": 0,
+        "end": 3,
+        "chips": [
+          {
+            "text": "I STOOD ON AN EGG?!",
+            "cls": ""
+          },
+          {
+            "text": "ZERO CRACKS",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 3,
+        "end": 7,
+        "chips": [
+          {
+            "text": "SURVIVED STAMPEDES \ud83e\udd2f",
+            "cls": "is-coral"
+          },
+          {
+            "text": "3 LB SHELL",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 7,
+        "end": 11,
+        "chips": [
+          {
+            "text": "24 EGGS IN ONE! \ud83c\udf73",
+            "cls": ""
+          },
+          {
+            "text": "POWER DRILL ENTRY",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 11,
+        "end": 15,
+        "chips": [
+          {
+            "text": "COULD YOU FINISH IT?",
+            "cls": ""
+          },
+          {
+            "text": "2 HOURS TO BOIL",
+            "cls": "is-black"
+          }
+        ]
+      }
+    ],
+    "calloutCues": [
+      {
+        "start": 0.25,
+        "end": 3,
+        "title": "3-LB OSTRICH EGG",
+        "sub": "2MM CALCIUM SHELL",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-amber",
+        "anchorKey": "hookEgg"
+      },
+      {
+        "start": 3,
+        "end": 7,
+        "title": "AFRICAN SAVANNA",
+        "sub": "BUILT FOR STAMPEDES",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-coral",
+        "anchorKey": "wildEgg"
+      },
+      {
+        "start": 7,
+        "end": 11,
+        "title": "24\u00d7 CHICKEN EGGS",
+        "sub": "MASSIVE GOLDEN YOLK",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-amber",
+        "anchorKey": "skillet"
+      },
+      {
+        "start": 11,
+        "end": 15,
+        "title": "2 HOURS TO BOIL",
+        "sub": "COULD YOU EAT IT ALL?",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-cyan",
+        "anchorKey": "omelet"
+      }
+    ]
+  }
+}

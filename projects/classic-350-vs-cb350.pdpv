@@ -1,0 +1,325 @@
+{
+  "schema": "pixeldance.pdpv.v1",
+  "id": "classic-350-vs-cb350",
+  "name": "Classic 350 vs CB350",
+  "bpm": 120,
+  "duration": 10,
+  "topicBanner": "CLASSIC 350 VS CB350",
+  "scene": {
+    "id": "classic-350-vs-cb350",
+    "rigs": [
+      "vs",
+      "power",
+      "weight",
+      "mileage",
+      "tech",
+      "price"
+    ],
+    "timelineSegments": [
+      {
+        "start": 0,
+        "end": 1.5,
+        "rig": "vs",
+        "mode": "350CC VS."
+      },
+      {
+        "start": 1.5,
+        "end": 3,
+        "rig": "power",
+        "mode": "R1 POWER"
+      },
+      {
+        "start": 3,
+        "end": 4.5,
+        "rig": "weight",
+        "mode": "R2 WEIGHT"
+      },
+      {
+        "start": 4.5,
+        "end": 6.25,
+        "rig": "mileage",
+        "mode": "R3 MILEAGE"
+      },
+      {
+        "start": 6.25,
+        "end": 8,
+        "rig": "tech",
+        "mode": "R4 TECH"
+      },
+      {
+        "start": 8,
+        "end": 10,
+        "rig": "price",
+        "mode": "FINAL PRICE"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-18T20:11:39.949019+00:00",
+  "settings": {
+    "audioEnabled": true,
+    "renderResolution": "2k",
+    "safeZoneVisible": false,
+    "layerVisibility": {
+      "banner": true,
+      "speed": false,
+      "temp": false,
+      "pop": true,
+      "sleep": false,
+      "ladder": false,
+      "callout": true,
+      "captions": true
+    }
+  },
+  "storyboard": {
+    "voiceoverCues": [
+      {
+        "start": 0,
+        "end": 1.5,
+        "lines": [
+          "\"Classic 350 vs. Honda CB350\u2014",
+          "who actually wins on paper?\""
+        ]
+      },
+      {
+        "start": 1.5,
+        "end": 3,
+        "lines": [
+          "\"R1 Engine: Honda edges ahead\u2014",
+          "21 bhp, 30 Nm & low-end pull.\""
+        ]
+      },
+      {
+        "start": 3,
+        "end": 4.5,
+        "lines": [
+          "\"R2 Weight: Classic is 195 kg;",
+          "CB350 is lighter + 15L tank.\""
+        ]
+      },
+      {
+        "start": 4.5,
+        "end": 6.25,
+        "lines": [
+          "\"R3 Mileage: Honda stretches",
+          "every liter to 40-44 km/l.\""
+        ]
+      },
+      {
+        "start": 6.25,
+        "end": 8,
+        "lines": [
+          "\"R4 Tech: Classic stays retro;",
+          "Honda packs TC, slipper & BT.\""
+        ]
+      },
+      {
+        "start": 8,
+        "end": 10,
+        "lines": [
+          "\"RE starts cheaper at \u20b91.87L\u2014",
+          "retro charm or modern spec?\""
+        ]
+      }
+    ],
+    "popCues": [
+      {
+        "start": 0,
+        "end": 0.5,
+        "chips": [
+          {
+            "text": "CLASSIC 350 vs CB350",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 0.5,
+        "end": 1.5,
+        "chips": [
+          {
+            "text": "350CC BATTLE",
+            "cls": ""
+          },
+          {
+            "text": "FIGHT!",
+            "cls": "is-coral"
+          }
+        ]
+      },
+      {
+        "start": 1.5,
+        "end": 3,
+        "chips": [
+          {
+            "text": "RE: 20.2 BHP / 27 Nm",
+            "cls": "is-black"
+          },
+          {
+            "text": "CB: 21 BHP / 30 Nm",
+            "cls": "is-cyan"
+          },
+          {
+            "text": "+LOW-END PULL",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 3,
+        "end": 4.5,
+        "chips": [
+          {
+            "text": "RE: 195 KG \u00b7 805MM",
+            "cls": "is-coral"
+          },
+          {
+            "text": "CB: 181-186 KG \u00b7 15L",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 4.5,
+        "end": 6.25,
+        "chips": [
+          {
+            "text": "RE: 33-37 KM/L",
+            "cls": "is-coral"
+          },
+          {
+            "text": "CB350: 40-44 KM/L",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 6.25,
+        "end": 7.125,
+        "chips": [
+          {
+            "text": "RE: DUAL ABS + LED",
+            "cls": ""
+          },
+          {
+            "text": "CB: TRACTION + SLIPPER",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 7.125,
+        "end": 8,
+        "chips": [
+          {
+            "text": "PURE RETRO FRAME",
+            "cls": "is-black"
+          },
+          {
+            "text": "BLUETOOTH + 310MM DISC",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 8,
+        "end": 9,
+        "chips": [
+          {
+            "text": "RE: \u20b91.87L\u20132.24L",
+            "cls": ""
+          },
+          {
+            "text": "CB: \u20b91.95L\u20132.00L",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 9,
+        "end": 10,
+        "chips": [
+          {
+            "text": "SELECT YOUR BIKE",
+            "cls": "is-cyan"
+          },
+          {
+            "text": "COMMENT BELOW!",
+            "cls": "is-coral"
+          }
+        ]
+      }
+    ],
+    "calloutCues": [
+      {
+        "start": 0.25,
+        "end": 1.5,
+        "title": "CLASSIC 350 (LEFT)",
+        "sub": "VS HONDA CB350 (RIGHT)",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-amber",
+        "anchorKey": "reBike"
+      },
+      {
+        "start": 1.5,
+        "end": 3,
+        "title": "21 BHP / 30 Nm",
+        "sub": "+LOW-END PULL SURGE",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-cyan",
+        "anchorKey": "cbPower"
+      },
+      {
+        "start": 3,
+        "end": 4.5,
+        "title": "181-186 KG \u00b7 800MM",
+        "sub": "LIGHTER + 15L TANK",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-cyan",
+        "anchorKey": "cbScale"
+      },
+      {
+        "start": 4.5,
+        "end": 6.25,
+        "title": "40-44 KM/L CRUISER",
+        "sub": "STRETCHES EVERY LITER",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-cyan",
+        "anchorKey": "cbMileage"
+      },
+      {
+        "start": 6.25,
+        "end": 8,
+        "title": "TC + SLIPPER + BT",
+        "sub": "310MM FRONT DISC",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-cyan",
+        "anchorKey": "cbTech"
+      },
+      {
+        "start": 8,
+        "end": 9,
+        "title": "STARTS AT \u20b91.87L",
+        "sub": "LOWER ENTRY PRICE",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-amber",
+        "anchorKey": "reCoins"
+      },
+      {
+        "start": 9,
+        "end": 10,
+        "title": "RETRO VS MODERN",
+        "sub": "SELECT YOUR BIKE!",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-coral",
+        "anchorKey": "selectSplit"
+      }
+    ]
+  }
+}

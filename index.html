@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="./assets/pixeldance-logo.png" />
-    <title>PIXELDANCE — 120 BPM Pixel 3D Reels Studio</title>
+    <title>PIXELDANCE — Classic 350 vs CB350 · 120 BPM Pixel 3D</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -22,6 +22,25 @@
     </script>
   </head>
   <body>
+    <header class="site-header" aria-label="PIXELDANCE Header">
+      <div class="header-brand">
+        <img src="./assets/pixeldance-logo.png" alt="PIXELDANCE Logo" class="header-logo" />
+        <span class="header-name">PIXELDANCE</span>
+      </div>
+      <button
+        id="theme-btn"
+        class="bulb-btn"
+        type="button"
+        aria-label="Toggle Light / Dark UI"
+        aria-pressed="false"
+        title="Toggle Dark / Light UI (D)"
+      >
+        <svg class="bulb-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+          <path class="bulb-glass" d="M9 18h6v2H9v-2zm1 3h4v1h-4v-1zM12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z" />
+          <path d="M9 17h6" />
+        </svg>
+      </button>
+    </header>
     <main id="app" class="app-shell">
       <div class="stage-column">
         <section id="stage-frame" class="stage-frame" aria-label="1080x1920 9:16 Pixel 3D Stage">
@@ -44,55 +63,60 @@
           </div>
 
           <!-- Big Prominent Topic Title (Below 108px Top Dead Zone) -->
-          <div id="topic-banner" class="topic-banner">POLAR BEAR SURVIVAL</div>
+          <div id="topic-banner" class="topic-banner">CLASSIC 350 VS CB350</div>
 
-          <!-- Compact Top-Left Time-Scale Pill -->
+          <!-- Compact Top-Left Round/Time-Scale Pill -->
           <div id="speed-pill" class="speed-pill is-real">
             <span id="speed-icon" class="speed-icon">▶</span>
-            <span id="speed-label">REAL SPEED</span>
+            <span id="speed-label">350CC VS.</span>
           </div>
 
-          <!-- Compact Top-Right Telemetry (Clears 120px Right Dead Zone) -->
-          <div id="telemetry-pill" class="telemetry-pill">
+          <!-- Compact Top-Right 8-Bit Scoreboard (Clears 120px Right Dead Zone) -->
+          <div id="telemetry-pill" class="telemetry-pill scoreboard-pill" aria-label="RE vs Honda 8-bit Scoreboard">
+            <div class="score-hdr">SCORE ★</div>
             <div class="telemetry-row">
-              <span class="tele-key">ICE</span>
-              <span class="tele-val tele-cold">-40°C</span>
+              <span class="tele-key score-re">RE</span>
+              <span id="score-re-stars" class="score-stars is-re">☆☆☆☆</span>
             </div>
             <div class="telemetry-row">
-              <span class="tele-key">CORE</span>
-              <span id="temp-core" class="tele-val tele-warm">37°C</span>
+              <span class="tele-key score-cb">CB</span>
+              <span id="score-cb-stars" class="score-stars is-cb">☆☆☆☆</span>
             </div>
           </div>
 
-          <!-- Compact Right-Side Survival Mode Ladder (Clears 120px Right Dead Zone) -->
-          <aside id="rpm-ladder" class="rpm-ladder" aria-label="120 BPM Survival Stage Ladder">
-            <div class="ladder-header">MODE</div>
+          <!-- Compact Right-Side Round Ladder (Clears 120px Right Dead Zone) -->
+          <aside id="rpm-ladder" class="rpm-ladder" aria-label="120 BPM Battle Round Ladder">
+            <div class="ladder-header">ROUND</div>
             <div class="ladder-rungs">
               <div class="ladder-rung" data-stage="0">
                 <span class="rung-bar"></span>
-                <span class="rung-text">ACTIVE</span>
+                <span class="rung-text">R1 POWER</span>
               </div>
               <div class="ladder-rung" data-stage="1">
                 <span class="rung-bar"></span>
-                <span class="rung-text">SNOW DEN</span>
+                <span class="rung-text">R2 WEIGHT</span>
               </div>
               <div class="ladder-rung" data-stage="2">
                 <span class="rung-bar"></span>
-                <span class="rung-text">FUR+4"FAT</span>
+                <span class="rung-text">R3 MILEAGE</span>
               </div>
               <div class="ladder-rung" data-stage="3">
                 <span class="rung-bar"></span>
-                <span class="rung-text">PAW GRIP</span>
+                <span class="rung-text">R4 TECH</span>
+              </div>
+              <div class="ladder-rung" data-stage="4">
+                <span class="rung-bar"></span>
+                <span class="rung-text">R5 PRICE</span>
               </div>
             </div>
             <div id="bpm-readout" class="ladder-bpm">BEAT 01</div>
           </aside>
 
-          <!-- Beat 3 SLEEP Icon + Red X Overlay -->
+          <!-- Arcade VS. / Select Your Bike Cursor Badge -->
           <div id="sleep-badge" class="sleep-badge" hidden>
-            <span class="sleep-moon">☾</span>
-            <span class="sleep-word">SLEEP</span>
-            <span id="sleep-x" class="sleep-x" hidden>✕</span>
+            <span id="sleep-icon" class="sleep-moon">⚡</span>
+            <span id="sleep-word" class="sleep-word">350CC BATTLE — FIGHT!</span>
+            <span id="sleep-x" class="sleep-x" hidden>FIGHT!</span>
           </div>
 
           <!-- Dynamic Callout Box Layer -->
@@ -156,19 +180,9 @@
 
       <!-- Column 2: Simplified Studio Settings (Project .pdpv + Render + Text Layers) -->
       <section id="settings-column" class="settings-column" aria-label="Studio Settings">
-        <!-- Brand Header & Stage Quick Toggles -->
-        <div class="setting-card brand-card">
+        <!-- Quick Stage Toggles -->
+        <div class="setting-card stage-toggles-card">
           <div class="cmy-dither-bar" aria-hidden="true"></div>
-          <div class="brand-row">
-            <img src="./assets/pixeldance-logo.png" alt="PIXELDANCE Logo" class="brand-logo" />
-            <div class="brand-meta">
-              <div class="brand-name">PIXELDANCE</div>
-              <div class="brand-sub">120 BPM · 9:16 STUDIO</div>
-            </div>
-            <button id="theme-btn" class="ctrl-btn mini-btn brand-theme-btn" type="button" title="Toggle Dark / Light Studio UI (D)">
-              DARK UI
-            </button>
-          </div>
           <div class="brand-toolbar">
             <button id="audio-btn" class="ctrl-btn toggle-card is-active" type="button" title="Toggle 120 BPM Chiptune & SFX (M)">
               <span class="status-led"></span><span>SFX</span>
@@ -231,7 +245,7 @@
           </div>
 
           <div id="project-file-path" class="project-file-path">
-            projects/polar-bear-survival.pdpv
+            projects/classic-350-vs-cb350.pdpv
           </div>
         </div>
 
@@ -286,13 +300,13 @@
               <span class="status-led"></span><span>SPEED</span>
             </button>
             <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="temp" type="button">
-              <span class="status-led"></span><span>TEMP</span>
+              <span class="status-led"></span><span>SCORE ★</span>
             </button>
             <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="pop" type="button">
               <span class="status-led"></span><span>POP TEXT</span>
             </button>
             <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="sleep" type="button">
-              <span class="status-led"></span><span>SLEEP ✕</span>
+              <span class="status-led"></span><span>VS / PICK</span>
             </button>
             <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="ladder" type="button">
               <span class="status-led"></span><span>LADDER</span>
@@ -363,7 +377,7 @@
     <div id="code-modal" class="code-modal" hidden>
       <div class="setting-card code-modal-card" role="dialog" aria-modal="true" aria-labelledby="code-modal-title">
         <div class="card-header">
-          <span id="code-modal-title" class="card-title">PDPV FILE · polar-bear-survival.pdpv</span>
+          <span id="code-modal-title" class="card-title">PDPV FILE · classic-350-vs-cb350.pdpv</span>
           <div class="ag-header-actions">
             <button id="code-copy-btn" class="ctrl-btn mini-btn" type="button">COPY</button>
             <button id="code-dl-json-btn" class="ctrl-btn mini-btn" type="button">SAVE .PDPV</button>

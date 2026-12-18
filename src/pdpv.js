@@ -6,15 +6,15 @@
 export const PDPV_SCHEMA = "pixeldance.pdpv.v1";
 
 export const DEFAULT_SCENE_METADATA = {
-  id: "polar-bear-survival",
-  rigs: ["ice", "den", "torso", "paw"],
+  id: "classic-350-vs-cb350",
+  rigs: ["vs", "power", "weight", "mileage", "tech", "price"],
   timelineSegments: [
-    { start: 0.0, end: 2.0, rig: "ice", mode: "REAL SPEED" },
-    { start: 2.0, end: 3.25, rig: "den", mode: "SNOW DEN" },
-    { start: 3.25, end: 4.5, rig: "ice", mode: "REAL SPEED" },
-    { start: 4.5, end: 7.5, rig: "torso", mode: "MACRO 2X" },
-    { start: 7.5, end: 9.5, rig: "paw", mode: "PAW GRIP" },
-    { start: 9.5, end: 10.0, rig: "ice", mode: "REAL SPEED" },
+    { start: 0.0, end: 1.5, rig: "vs", mode: "350CC VS." },
+    { start: 1.5, end: 3.0, rig: "power", mode: "R1 POWER" },
+    { start: 3.0, end: 4.5, rig: "weight", mode: "R2 WEIGHT" },
+    { start: 4.5, end: 6.25, rig: "mileage", mode: "R3 MILEAGE" },
+    { start: 6.25, end: 8.0, rig: "tech", mode: "R4 TECH" },
+    { start: 8.0, end: 10.0, rig: "price", mode: "FINAL PRICE" },
   ],
 };
 

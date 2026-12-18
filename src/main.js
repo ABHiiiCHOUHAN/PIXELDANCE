@@ -9,37 +9,40 @@ import {
   slugifyProjectName,
   validatePdpvProject,
 } from "./pdpv.js";
+import { createPolarBearScene } from "./scenes/polarBearScene.js";
+import { createOstrichEggScene } from "./scenes/ostrichEggScene.js";
 
 // ============================================================================
-// Constants & Deterministic 120 BPM Master Timeline (0.0s - 10.0s, Beats 1-20)
+// Constants & Deterministic 120 BPM Master Timeline (Beats synced to Duration)
 // ============================================================================
 const STAGE_W = 1080;
 const STAGE_H = 1920;
 const PIXEL_SIZE = 4; // 1080x1920 / 4 = 270x480 low-res internal pixel buffer
-const DURATION = 10.0;
+let DURATION = 15.0;
 const BPM = 120;
-const BEAT_SEC = 60 / BPM; // 0.50s per beat (20 beats total)
+const BEAT_SEC = 60 / BPM; // 0.50s per beat
 
 const PALETTE = {
-  bgDark: 0x5da9e9,
-  bgGrid: 0x3b82c4,
-  oceanDeep: 0x134273,
-  oceanSurface: 0x2569a8,
-  bearWhite: 0xf7fbff,
-  bearCream: 0xeaf2fa,
-  bearShadow: 0xb2cae0,
-  furWhite: 0xe5f0fb,
-  snowIce: 0xd4e7f7,
-  iceWall: 0x4273a6,
-  iceCyan: 0x72dcfa,
-  cloudWhite: 0xf4faff,
-  steelMuted: 0x4c6b8c,
+  bgDark: 0x3b73b9,
+  bgGrid: 0x1e3a6e,
+  asphalt: 0x1b2333,
+  asphaltDark: 0x121824,
+  roadShoulder: 0x264c45,
+  horizonCity: 0x23385c,
+  reGreen: 0x1e5c3b,
+  reTankGold: 0xffd24c,
+  reLeather: 0x8a4b22,
+  cbBlue: 0x1a4f9e,
+  cbCrimson: 0xe6352b,
+  chrome: 0xdceaf7,
+  steelMuted: 0x5c7a99,
   steelLight: 0x8ca3ba,
   darkSkin: 0x161f2e,
   amber: 0xffb000,
   amberBright: 0xffd24c,
   coral: 0xff4d33,
   cyan: 0x2ce8f5,
+  cloudWhite: 0xf4faff,
   obsidian: 0x0b0e14,
 };
 
@@ -48,6 +51,8 @@ const PALETTE = {
 // ============================================================================
 const topicBannerEl = document.getElementById("topic-banner");
 const telemetryPillEl = document.getElementById("telemetry-pill");
+const scoreReStarsEl = document.getElementById("score-re-stars");
+const scoreCbStarsEl = document.getElementById("score-cb-stars");
 const rpmLadderEl = document.getElementById("rpm-ladder");
 const canvas = document.getElementById("webgl-canvas");
 const leaderSvg = document.getElementById("leader-svg");
@@ -55,6 +60,8 @@ const calloutLayer = document.getElementById("callout-layer");
 const headlinePopEl = document.getElementById("headline-pop");
 const voCaptionEl = document.getElementById("vo-caption");
 const sleepBadgeEl = document.getElementById("sleep-badge");
+const sleepIconEl = document.getElementById("sleep-icon");
+const sleepWordEl = document.getElementById("sleep-word");
 const sleepXEl = document.getElementById("sleep-x");
 const speedPill = document.getElementById("speed-pill");
 const speedLabel = document.getElementById("speed-label");
@@ -69,9 +76,9 @@ const safeZoneGuideEl = document.getElementById("safe-zone-guide");
 const layerVisibility = {
   banner: true,
   speed: true,
-  temp: true,
+  temp: true, // 8-bit RE vs HONDA scoreboard
   pop: true,
-  sleep: true,
+  sleep: true, // VS / SELECT badge
   ladder: true,
   callout: true,
   captions: true,
@@ -103,15 +110,21 @@ const renderBarFill = document.getElementById("render-bar-fill");
 const renderMeta = document.getElementById("render-meta");
 const cancelRenderBtn = document.getElementById("cancel-render-btn");
 
-for (let b = 0; b <= 20; b++) {
-  const tick = document.createElement("span");
-  tick.className = b % 4 === 0 ? "beat-tick major" : "beat-tick";
-  tick.style.left = `${(b / 20) * 100}%`;
-  beatTicksEl.appendChild(tick);
+function renderBeatTicks() {
+  beatTicksEl.replaceChildren();
+  const totalBeats = Math.max(1, Math.round(DURATION / BEAT_SEC));
+  scrubSlider.max = String(DURATION);
+  for (let b = 0; b <= totalBeats; b++) {
+    const tick = document.createElement("span");
+    tick.className = b % 4 === 0 ? "beat-tick major" : "beat-tick";
+    tick.style.left = `${(b / totalBeats) * 100}%`;
+    beatTicksEl.appendChild(tick);
+  }
 }
+renderBeatTicks();
 
 // ============================================================================
-// 120 BPM Musical Chiptune Groove + Story-Synced SFX Synthesizer (16th Grid)
+// 120 BPM Arcade Chiptune Groove + Story-Synced SFX Synthesizer (16th Grid)
 // ============================================================================
 const STEP_SEC = BEAT_SEC / 4; // 0.125s per 16th-note (80 steps in 10.0s)
 let audioEnabled = true;
@@ -134,8 +147,7 @@ function ensureAudioContext() {
       masterGain.connect(audioDest);
     }
 
-    // Pre-build 0.4s crisp white-noise buffer for snares, hats, ice crunches, whooshes
-    const len = Math.floor(audioCtx.sampleRate * 0.4);
+    const len = Math.floor(audioCtx.sampleRate * 0.45);
     noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
     const ch = noiseBuffer.getChannelData(0);
     for (let i = 0; i < len; i++) {
@@ -216,80 +228,76 @@ function playNoise({
   src.stop(t0 + dur + 0.02);
 }
 
-// D Minor Pentatonic / Arctic Chiptune Frequencies (Hz)
+// High-energy 16-bit Arcade VS Chiptune Frequencies (E minor / G major)
 const BASS_LINE = [
-  146.83, 0, 146.83, 0, 174.61, 0, 196.0, 0,
-  220.0, 0, 196.0, 0, 174.61, 0, 130.81, 0,
+  164.81, 0, 164.81, 0, 196.0, 0, 220.0, 0,
+  246.94, 0, 220.0, 0, 196.0, 0, 146.83, 0,
 ];
-const MELODY_ICE = [
-  587.33, 0, 698.46, 0, 880.0, 0, 698.46, 587.33,
-  523.25, 0, 587.33, 0, 698.46, 880.0, 1046.5, 0,
+const MELODY_VS = [
+  659.25, 0, 783.99, 0, 987.77, 0, 783.99, 659.25,
+  587.33, 0, 659.25, 0, 783.99, 987.77, 1318.51, 0,
 ];
-const MELODY_DEN = [
-  440.0, 0, 523.25, 659.25, 783.99, 0, 659.25, 523.25,
-  440.0, 0, 587.33, 0, 659.25, 0, 880.0, 0,
+const MELODY_POWER = [
+  659.25, 987.77, 783.99, 987.77, 880.0, 1174.66, 987.77, 783.99,
+  659.25, 987.77, 1046.5, 1318.51, 1174.66, 1318.51, 1567.98, 0,
 ];
-const MELODY_MACRO = [
-  587.33, 880.0, 698.46, 880.0, 587.33, 1046.5, 880.0, 698.46,
-  659.25, 987.77, 783.99, 987.77, 880.0, 1174.66, 1046.5, 880.0,
+const MELODY_RACE = [
+  783.99, 0, 987.77, 1174.66, 1318.51, 0, 1174.66, 987.77,
+  880.0, 0, 1046.5, 1318.51, 1567.98, 0, 1318.51, 0,
 ];
-const MELODY_PAW = [
-  587.33, 0, 698.46, 0, 783.99, 880.0, 1046.5, 0,
-  880.0, 0, 1046.5, 0, 1174.66, 1396.91, 1567.98, 0,
+const MELODY_FINALE = [
+  659.25, 783.99, 987.77, 1318.51, 1174.66, 987.77, 1046.5, 1318.51,
+  1567.98, 0, 1318.51, 0, 1567.98, 1975.53, 2093.0, 0,
 ];
 
 function triggerStepAudio(stepIdx0) {
   if (!audioEnabled || audioUserMuted || !audioCtx || audioCtx.state !== "running") return;
 
-  const stepInBar = stepIdx0 % 16; // 16 sixteenth-notes per 2.0s bar
-  const beatInBar = Math.floor(stepInBar / 4); // 0..3
+  const stepInBar = stepIdx0 % 16;
+  const beatInBar = Math.floor(stepInBar / 4);
   const subStep = stepInBar % 4;
   const t = stepIdx0 * STEP_SEC;
 
-  // 1. 4/4 Chiptune Drum Groove (Kick on 1 & 3, Snare on 2 & 4, Crisp Hats on 8ths/16ths)
+  // 1. 4/4 Arcade Chiptune Drums
   if (subStep === 0 && (beatInBar === 0 || beatInBar === 2)) {
-    playTone({ freq: 145, endFreq: 42, type: "sine", dur: 0.13, vol: 0.24 });
-    playTone({ freq: 240, endFreq: 65, type: "triangle", dur: 0.05, vol: 0.10 });
+    playTone({ freq: 150, endFreq: 42, type: "sine", dur: 0.13, vol: 0.24 });
+    playTone({ freq: 245, endFreq: 68, type: "triangle", dur: 0.05, vol: 0.1 });
   }
   if (subStep === 0 && (beatInBar === 1 || beatInBar === 3)) {
-    playNoise({ dur: 0.11, vol: 0.12, filterType: "highpass", freq: 1400, q: 0.8 });
-    playTone({ freq: 210, endFreq: 95, type: "triangle", dur: 0.07, vol: 0.11 });
+    playNoise({ dur: 0.11, vol: 0.12, filterType: "highpass", freq: 1450, q: 0.8 });
+    playTone({ freq: 215, endFreq: 92, type: "triangle", dur: 0.07, vol: 0.11 });
   }
   if (subStep === 2) {
-    // Off-beat crisp hi-hat
     playNoise({ dur: 0.035, vol: 0.055, filterType: "highpass", freq: 6500, q: 1.2 });
   } else if (subStep === 3 && beatInBar === 3) {
-    // Turnaround 16th hat ghost
     playNoise({ dur: 0.025, vol: 0.035, filterType: "highpass", freq: 7200, q: 1.2 });
   }
 
-  // 2. Walking 8-Bit Bassline
+  // 2. Driving 8-Bit Bassline
   const bassFreq = BASS_LINE[stepInBar];
   if (bassFreq > 0) {
     playTone({
       freq: bassFreq,
       type: "sawtooth",
-      dur: 0.18,
+      dur: 0.16,
       vol: 0.085,
-      filterFreq: 620,
+      filterFreq: 680,
     });
   }
 
-  // 3. Act-Reactive Musical Arpeggio / Melody
-  let arpTable = MELODY_ICE;
+  // 3. Round-Reactive Chiptune Lead
+  let arpTable = MELODY_VS;
   let arpWave = "square";
-  let arpVol = 0.045;
-  if (t >= 2.0 && t < 3.25) {
-    arpTable = MELODY_DEN;
+  let arpVol = 0.042;
+  if (t >= 1.5 && t < 4.5) {
+    arpTable = MELODY_POWER;
+    arpVol = 0.045;
+  } else if (t >= 4.5 && t < 8.0) {
+    arpTable = MELODY_RACE;
     arpWave = "triangle";
-    arpVol = 0.075;
-  } else if (t >= 4.5 && t < 7.5) {
-    arpTable = MELODY_MACRO;
-    arpWave = "square";
-    arpVol = 0.04;
-  } else if (t >= 7.5) {
-    arpTable = MELODY_PAW;
-    arpWave = "square";
+    arpVol = 0.065;
+  } else if (t >= 8.0) {
+    arpTable = MELODY_FINALE;
     arpVol = 0.05;
   }
 
@@ -298,72 +306,77 @@ function triggerStepAudio(stepIdx0) {
     playTone({
       freq: melFreq,
       type: arpWave,
-      dur: 0.11,
+      dur: 0.1,
       vol: arpVol,
-      filterFreq: 2600,
+      filterFreq: 2800,
     });
   }
 
-  // 4. Story-Synced Musical SFX Cues!
-  // Icy snow-crunch footsteps on ice stride beats (0.0, 0.5, 1.5, 3.5, 4.0)
-  if ((t < 2.0 || (t >= 3.25 && t < 4.5)) && subStep === 0) {
-    playNoise({ dur: 0.06, vol: 0.055, filterType: "bandpass", freq: 2400, endFreq: 900, q: 2.0 });
+  // 4. Story-Synced Arcade & Bike Foley SFX
+  // Step 0 (0.00s): Arcade Coin Insert + Heavy Engine Rev
+  if (stepIdx0 === 0) {
+    playTone({ freq: 987.77, type: "square", dur: 0.08, vol: 0.12 });
+    playTone({ freq: 1318.51, type: "square", dur: 0.22, vol: 0.13, delay: 0.07 });
+    playTone({ freq: 62, endFreq: 138, type: "sawtooth", dur: 0.42, vol: 0.11, delay: 0.05, filterFreq: 420 });
   }
-
-  // Step 8 (t = 1.00s, Beat 3): Red X slams over SLEEP icon -> buzzer + impact thud
-  if (stepIdx0 === 8) {
-    playTone({ freq: 340, endFreq: 110, type: "sawtooth", dur: 0.18, vol: 0.14, filterFreq: 1400 });
-    playTone({ freq: 255, endFreq: 85, type: "square", dur: 0.18, vol: 0.10, delay: 0.03 });
+  // Step 4 (0.50s): VS FIGHT! Slam + Engine Blip
+  if (stepIdx0 === 4) {
+    playTone({ freq: 185, endFreq: 55, type: "sawtooth", dur: 0.18, vol: 0.14, filterFreq: 850 });
+    playTone({ freq: 92, endFreq: 175, type: "sawtooth", dur: 0.22, vol: 0.09, delay: 0.06, filterFreq: 520 });
   }
-
-  // Step 16 (t = 2.00s, Beat 5): Cutaway snap to warm snow-drift den -> whoosh + warm bell chord
-  if (stepIdx0 === 16) {
-    playNoise({ dur: 0.18, vol: 0.11, filterType: "bandpass", freq: 700, endFreq: 3200, q: 1.4 });
-    playTone({ freq: 523.25, type: "triangle", dur: 0.25, vol: 0.09, delay: 0.04 });
-    playTone({ freq: 659.25, type: "triangle", dur: 0.25, vol: 0.08, delay: 0.08 });
+  // Step 12 (1.50s): Round 1 Power — 8-Bit Power-Up Chime
+  if (stepIdx0 === 12) {
+    playTone({ freq: 523.25, type: "square", dur: 0.08, vol: 0.09 });
+    playTone({ freq: 659.25, type: "square", dur: 0.08, vol: 0.09, delay: 0.06 });
+    playTone({ freq: 783.99, type: "square", dur: 0.08, vol: 0.09, delay: 0.12 });
+    playTone({ freq: 1046.5, type: "square", dur: 0.18, vol: 0.11, delay: 0.18 });
   }
-
-  // Step 26 (t = 3.25s): Whip pan back to active bear on ice
-  if (stepIdx0 === 26) {
-    playNoise({ dur: 0.14, vol: 0.11, filterType: "bandpass", freq: 3200, endFreq: 800, q: 1.6 });
-    playTone({ freq: 587.33, endFreq: 880, type: "square", dur: 0.10, vol: 0.07 });
+  // Step 24 (3.00s): Round 2 Weight — Heavy Thud (Classic 350 195 kg)
+  if (stepIdx0 === 24) {
+    playTone({ freq: 120, endFreq: 36, type: "sine", dur: 0.22, vol: 0.22 });
+    playNoise({ dur: 0.14, vol: 0.14, filterType: "lowpass", freq: 600, q: 1.0 });
   }
-
-  // Step 36 (t = 4.50s, Beat 10): Macro cross-section zoom + hollow fur scanner ping
+  // Step 28 (3.50s): Round 2 Weight — Light Spring Bounce (CB350 181-186 kg)
+  if (stepIdx0 === 28) {
+    playTone({ freq: 240, endFreq: 560, type: "triangle", dur: 0.14, vol: 0.13 });
+    playTone({ freq: 560, endFreq: 380, type: "sine", dur: 0.1, vol: 0.09, delay: 0.1 });
+  }
+  // Step 36 (4.50s): Round 3 Mileage — Retro Turbo Swoosh
   if (stepIdx0 === 36) {
-    playTone({ freq: 784, endFreq: 1568, type: "sine", dur: 0.14, vol: 0.11 });
-    playTone({ freq: 1174.66, type: "triangle", dur: 0.18, vol: 0.08, delay: 0.07 });
+    playNoise({ dur: 0.26, vol: 0.13, filterType: "bandpass", freq: 500, endFreq: 4200, q: 1.6 });
+    playTone({ freq: 330, endFreq: 880, type: "sawtooth", dur: 0.22, vol: 0.08, filterFreq: 1600 });
   }
-
-  // Step 48 (t = 6.00s, Beat 13): 4" Blubber warmth pulse -> warm chord swell
-  if (stepIdx0 === 48) {
-    playTone({ freq: 293.66, type: "triangle", dur: 0.24, vol: 0.11 });
-    playTone({ freq: 440.0, type: "triangle", dur: 0.24, vol: 0.09, delay: 0.03 });
-    playTone({ freq: 587.33, type: "sine", dur: 0.26, vol: 0.08, delay: 0.06 });
+  // Steps 40, 42, 44, 46 (5.00s - 5.75s): Fuel Beep Ticks on RE fuel bar drop
+  if (stepIdx0 === 40 || stepIdx0 === 42 || stepIdx0 === 44 || stepIdx0 === 46) {
+    playTone({ freq: 980, endFreq: 760, type: "square", dur: 0.055, vol: 0.065 });
   }
-
-  // Step 60 (t = 7.50s, Beat 16): Paw underside cut + ice grip crunch
-  if (stepIdx0 === 60) {
-    playNoise({ dur: 0.12, vol: 0.12, filterType: "bandpass", freq: 3800, endFreq: 1200, q: 2.2 });
-    playTone({ freq: 698.46, endFreq: 349.23, type: "square", dur: 0.11, vol: 0.08 });
+  // Steps 51, 54, 57, 60 (6.375s - 7.50s): Round 4 Tech — Rapid Item-Collect Chimes
+  if (stepIdx0 === 51 || stepIdx0 === 54 || stepIdx0 === 57 || stepIdx0 === 60) {
+    const base = 783.99 + ((stepIdx0 - 51) / 3) * 180;
+    playTone({ freq: base, type: "square", dur: 0.06, vol: 0.085 });
+    playTone({ freq: base * 1.5, type: "triangle", dur: 0.11, vol: 0.09, delay: 0.05 });
   }
-
-  // Step 68 (t = 8.50s, Beat 18): Curved claws lock into sea ice -> crisp metallic click + ice chime
-  if (stepIdx0 === 68) {
-    playTone({ freq: 1320, endFreq: 440, type: "square", dur: 0.07, vol: 0.10 });
-    playTone({ freq: 1760, type: "triangle", dur: 0.16, vol: 0.08, delay: 0.04 });
+  // Steps 64, 66, 68 (8.00s - 8.50s): Final Round Price — Coin Stack Clinks
+  if (stepIdx0 === 64 || stepIdx0 === 66 || stepIdx0 === 68) {
+    playTone({ freq: 1318.51, type: "square", dur: 0.05, vol: 0.075 });
+    playTone({ freq: 1760.0, type: "triangle", dur: 0.09, vol: 0.08, delay: 0.04 });
   }
-
-  // Step 76 (t = 9.50s, Beat 20): Loop pullback sparkle
-  if (stepIdx0 === 76) {
-    playTone({ freq: 880, type: "triangle", dur: 0.10, vol: 0.07 });
-    playTone({ freq: 1174.66, type: "triangle", dur: 0.10, vol: 0.07, delay: 0.06 });
-    playTone({ freq: 1567.98, type: "triangle", dur: 0.14, vol: 0.08, delay: 0.12 });
+  // Scoreboard Star Earned Dings (2.50s, 4.25s, 6.00s, 7.75s, 8.75s)
+  if ([20, 34, 48, 62, 70].includes(stepIdx0)) {
+    playTone({ freq: 1174.66, type: "triangle", dur: 0.09, vol: 0.1 });
+    playTone({ freq: 1567.98, type: "square", dur: 0.14, vol: 0.07, delay: 0.05 });
   }
-
-  // Subtle typewriter UI pop blip on callout triggers
-  if ([2, 16, 26, 36, 48, 60, 68].includes(stepIdx0)) {
-    playTone({ freq: 1480, type: "square", dur: 0.035, vol: 0.04, delay: 0.02 });
+  // Step 72 (9.00s): Arcade Victory Fanfare
+  if (stepIdx0 === 72) {
+    playTone({ freq: 523.25, type: "square", dur: 0.09, vol: 0.1 });
+    playTone({ freq: 659.25, type: "square", dur: 0.09, vol: 0.1, delay: 0.08 });
+    playTone({ freq: 783.99, type: "square", dur: 0.09, vol: 0.1, delay: 0.16 });
+    playTone({ freq: 1046.5, type: "square", dur: 0.32, vol: 0.12, delay: 0.24 });
+    playTone({ freq: 1318.51, type: "triangle", dur: 0.32, vol: 0.1, delay: 0.24 });
+  }
+  // Subtle cursor toggle blip on Beat 19.5 / 20
+  if (stepIdx0 === 75 || stepIdx0 === 78) {
+    playTone({ freq: 1480, type: "square", dur: 0.035, vol: 0.045 });
   }
 }
 
@@ -383,7 +396,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 
-function createArcticSkyTexture(w = 270, h = 480) {
+function createArcadeSkyTexture(w = 270, h = 480) {
   const data = new Uint8Array(w * h * 4);
   const bayer4 = [
     [0, 8, 2, 10],
@@ -392,13 +405,13 @@ function createArcticSkyTexture(w = 270, h = 480) {
     [15, 7, 13, 5],
   ];
 
-  // Crisp 5-band Arctic daytime blue sky palette (bottom horizon -> top zenith)
+  // Crisp 5-band Bayer-dithered 16-bit Arcade Highway Sky (horizon -> zenith)
   const skyBands = [
-    [214, 238, 255], // pale icy horizon mist
-    [154, 212, 250], // light Arctic blue
-    [98, 174, 236],  // bright mid sky blue
-    [62, 134, 208],  // crisp cerulean blue
-    [42, 98, 172],   // deep upper Arctic blue
+    [216, 236, 255], // bright icy horizon mist
+    [128, 198, 245], // light sky cyan-blue
+    [59, 115, 185],  // arcade cobalt blue
+    [38, 76, 144],   // upper dusk blue
+    [22, 44, 96],    // deep arcade zenith
   ];
 
   const setPixel = (x, y, r, g, b) => {
@@ -410,7 +423,6 @@ function createArcticSkyTexture(w = 270, h = 480) {
     data[i + 3] = 255;
   };
 
-  // 1. Clean Bayer-dithered blue sky bands (zero grid lines!)
   for (let y = 0; y < h; y++) {
     const tSky = y / (h - 1);
     const scaled = tSky * (skyBands.length - 1);
@@ -425,26 +437,26 @@ function createArcticSkyTexture(w = 270, h = 480) {
     }
   }
 
-  // 2. Crisp Pixel Arctic Sun (soft dithered warm halo in upper-left sky)
-  const sunX = 56;
-  const sunY = 398;
+  // Pixel Arcade Sun Halo (upper-left sky)
+  const sunX = 62;
+  const sunY = 392;
   for (let dy = -16; dy <= 16; dy++) {
     for (let dx = -16; dx <= 16; dx++) {
       const dist = Math.hypot(dx, dy);
       const px = sunX + dx;
       const py = sunY + dy;
       if (dist <= 7.5) {
-        setPixel(px, py, 255, 250, 220);
+        setPixel(px, py, 255, 240, 175);
       } else if (dist <= 14.5) {
         const dither = bayer4[py & 3][px & 3] / 16.0;
         if (1 - (dist - 7.5) / 7.0 > dither) {
-          setPixel(px, py, 232, 246, 255);
+          setPixel(px, py, 255, 210, 140);
         }
       }
     }
   }
 
-  // 3. Pixel-Art Clouds with Dithered Underside Shading (upper sky)
+  // Pixel Clouds
   const drawPixelCloud = (cx, cy, rx, ry) => {
     for (let dy = -ry; dy <= ry; dy++) {
       for (let dx = -rx; dx <= rx; dx++) {
@@ -456,28 +468,28 @@ function createArcticSkyTexture(w = 270, h = 480) {
           const py = cy + dy;
           if (dy < -Math.floor(ry * 0.25)) {
             const dither = bayer4[py & 3][px & 3] / 16.0;
-            if (dither > 0.35) setPixel(px, py, 200, 228, 252);
+            if (dither > 0.35) setPixel(px, py, 195, 224, 252);
           } else {
-            setPixel(px, py, 246, 252, 255);
+            setPixel(px, py, 245, 250, 255);
           }
         }
       }
     }
   };
-  drawPixelCloud(208, 370, 32, 11);
-  drawPixelCloud(112, 336, 26, 9);
-  drawPixelCloud(228, 286, 22, 8);
+  drawPixelCloud(204, 366, 30, 10);
+  drawPixelCloud(114, 332, 24, 8);
+  drawPixelCloud(226, 286, 20, 7);
 
-  // 4. Subtle Atmospheric Star/Sparkle Dots in top zenith
-  let seed = 9021;
+  // Subtle Arcade Stars in Zenith
+  let seed = 3501;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let s = 0; s < 18; s++) {
+  for (let s = 0; s < 22; s++) {
     const sx = Math.floor(10 + rand() * (w - 20));
-    const sy = Math.floor(380 + rand() * (h - 392));
-    setPixel(sx, sy, 235, 248, 255);
+    const sy = Math.floor(380 + rand() * (h - 390));
+    setPixel(sx, sy, 255, 244, 196);
   }
 
   const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
@@ -489,9 +501,9 @@ function createArcticSkyTexture(w = 270, h = 480) {
   return tex;
 }
 
-scene.background = createArcticSkyTexture();
+scene.background = createArcadeSkyTexture();
 
-// Procedural Nearest-Neighbor Pixel Pattern Textures (Dither, Halftone, Stipple Dots)
+// Procedural Nearest-Neighbor Pixel Pattern Textures (Dither, Halftone, Stipple)
 function createPixelPatternTexture(size, drawFn, repeat = 4) {
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -516,32 +528,29 @@ function createPixelPatternTexture(size, drawFn, repeat = 4) {
   return tex;
 }
 
-// Dithered fur/snow weave texture (subtle contrast for crisp pixel surface feel)
-const texDitherFur = createPixelPatternTexture(
+const texDitherMetal = createPixelPatternTexture(
   8,
-  (x, y) => ((x + y) % 2 === 0 ? 255 : (x % 4 === 0 && y % 4 === 0 ? 218 : 242)),
+  (x, y) => ((x + y) % 2 === 0 ? 255 : x % 4 === 0 && y % 4 === 0 ? 216 : 240),
   3,
 );
 
-// Halftone dot texture for fat/blubber & warm highlights
-const texHalftoneBlubber = createPixelPatternTexture(
+const texHalftoneFuel = createPixelPatternTexture(
   8,
   (x, y) => {
     const dx = (x % 4) - 1.5;
     const dy = (y % 4) - 1.5;
-    return dx * dx + dy * dy < 1.2 ? 255 : 212;
+    return dx * dx + dy * dy < 1.2 ? 255 : 210;
   },
   3,
 );
 
-// Stipple dot & crystal texture for sea ice, icebergs, and paw pads
-const texStippleIce = createPixelPatternTexture(
+const texStippleAsphalt = createPixelPatternTexture(
   8,
-  (x, y) => ((x % 4 === 1 && y % 4 === 1) || (x % 4 === 3 && y % 4 === 3) ? 205 : 255),
-  4,
+  (x, y) => ((x % 4 === 1 && y % 4 === 1) || (x % 4 === 3 && y % 4 === 3) ? 198 : 255),
+  6,
 );
 
-const camera = new THREE.PerspectiveCamera(25, STAGE_W / STAGE_H, 0.1, 80);
+const camera = new THREE.PerspectiveCamera(26, STAGE_W / STAGE_H, 0.1, 80);
 
 // 3-Band Stepped Toon Gradient Map (Shadow 0.45, Midtone 0.85, Highlight 1.0)
 const toonSteps = new Uint8Array([115, 217, 255]);
@@ -555,24 +564,27 @@ function makeToonMat(colorHex, extra = {}) {
   return new THREE.MeshToonMaterial({
     color: colorHex,
     gradientMap: toonGradientMap,
-    map: texDitherFur,
+    map: texDitherMetal,
     ...extra,
   });
 }
 
-// Lights tuned for crisp daytime Arctic blue sky + cel-shaded polar bear
-scene.add(new THREE.HemisphereLight(0xffffff, 0x4b77a8, 1.35));
+// Lights tuned for crisp cel-shaded motorcycles & 1px edges
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3b5880, 1.35));
 
-const keyLight = new THREE.DirectionalLight(0xfffaf0, 2.2);
-keyLight.position.set(4.5, 7.5, 5.5);
+const keyLight = new THREE.DirectionalLight(0xfffaf0, 2.25);
+keyLight.position.set(4.5, 8.0, 6.0);
 scene.add(keyLight);
 
-const rimLight = new THREE.DirectionalLight(0x8be9ff, 0.85);
-rimLight.position.set(-5.5, 3.0, -4.0);
+const rimLight = new THREE.DirectionalLight(0x8be9ff, 0.9);
+rimLight.position.set(-5.5, 3.5, -4.0);
 scene.add(rimLight);
 
-const warmCoreLight = new THREE.PointLight(PALETTE.coral, 0, 5.5, 1.4);
-scene.add(warmCoreLight);
+const bikeRoot = new THREE.Group();
+scene.add(bikeRoot);
+
+const actionPointLight = new THREE.PointLight(PALETTE.amber, 0, 5.5, 1.4);
+bikeRoot.add(actionPointLight);
 
 // Composer: RenderPixelatedPass (270x480 + 1px edges) -> Bayer Dither -> OutputPass
 const composer = new EffectComposer(renderer);
@@ -580,8 +592,8 @@ composer.setPixelRatio(1);
 composer.setSize(STAGE_W, STAGE_H);
 
 const pixelatedPass = new RenderPixelatedPass(PIXEL_SIZE, scene, camera);
-pixelatedPass.normalEdgeStrength = 0.5;
-pixelatedPass.depthEdgeStrength = 0.72;
+pixelatedPass.normalEdgeStrength = 0.46;
+pixelatedPass.depthEdgeStrength = 0.68;
 composer.addPass(pixelatedPass);
 
 const BayerDitherShader = {
@@ -637,11 +649,9 @@ const BayerDitherShader = {
         return;
       }
 
-      // Ordered Bayer Dither & Halftone Dot texture on 3D shadows and highlights
       float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
       vec3 col = tex.rgb;
 
-      // Shadow dither dots on shaded 3D geometry + halftone dots on bright highlights
       if (luma > 0.08 && luma < 0.34) {
         float ditherMask = step(threshold, 0.42);
         col = mix(col * 0.88, col * 1.07, ditherMask);
@@ -661,271 +671,493 @@ composer.addPass(bayerPass);
 composer.addPass(new OutputPass());
 
 // ============================================================================
-// Geometry & Sculpting Helpers
+// Detailed Multi-Part 3D Pixel Motorcycle Sculpt Builder
 // ============================================================================
-function createArchGeometry(innerR, outerR, depth, startAngle = 0, endAngle = Math.PI, segs = 16) {
-  const shape = new THREE.Shape();
-  shape.absarc(0, 0, outerR, startAngle, endAngle, false);
-  shape.absarc(0, 0, innerR, endAngle, startAngle, true);
-  shape.closePath();
-  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: segs });
-}
+function buildPixelMotorcycle({ isClassic = true, scale = 0.72 } = {}) {
+  const root = new THREE.Group();
+  const chassis = new THREE.Group(); // Allows suspension bounce / rev vibration without sinking tires
+  root.add(chassis);
 
-// Detailed Multi-Part Pixel Polar Bear Sculpt
-function buildDetailedPolarBear({
-  scale = 1,
-  furMain = PALETTE.bearCream,
-  furShade = PALETTE.bearShadow,
-  glowing = false,
-} = {}) {
-  const g = new THREE.Group();
-  const mainMat = makeToonMat(
-    furMain,
-    glowing
-      ? { emissive: new THREE.Color(PALETTE.amber), emissiveIntensity: 0.35 }
-      : {},
-  );
-  const shadeMat = makeToonMat(
-    furShade,
-    glowing
-      ? { emissive: new THREE.Color(PALETTE.coral), emissiveIntensity: 0.25 }
-      : {},
-  );
-  const darkMat = makeToonMat(PALETTE.obsidian);
-  const padMat = makeToonMat(PALETTE.darkSkin);
-  const clawMat = makeToonMat(PALETTE.steelLight);
-  const eyeHighlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const tireMat = makeToonMat(PALETTE.obsidian, { map: texStippleAsphalt });
+  const rimMat = makeToonMat(isClassic ? PALETTE.chrome : PALETTE.darkSkin);
+  const spokeMat = makeToonMat(isClassic ? PALETTE.chrome : PALETTE.steelLight);
+  const frameMat = makeToonMat(PALETTE.darkSkin);
+  const chromeMat = makeToonMat(PALETTE.chrome);
+  const tankMat = makeToonMat(isClassic ? PALETTE.reGreen : PALETTE.cbBlue, {
+    map: texHalftoneFuel,
+  });
+  const stripeMat = makeToonMat(isClassic ? PALETTE.reTankGold : PALETTE.cbCrimson);
+  const seatMat = makeToonMat(isClassic ? PALETTE.reLeather : PALETTE.darkSkin);
+  const engineBlockMat = makeToonMat(isClassic ? PALETTE.steelLight : PALETTE.steelMuted);
+  const engineGlowMat = makeToonMat(PALETTE.coral, {
+    emissive: new THREE.Color(PALETTE.amber),
+    emissiveIntensity: 0.0,
+  });
+  const lampLensMat = new THREE.MeshBasicMaterial({
+    color: isClassic ? 0xffe49e : 0xbcf8ff,
+  });
+  const discMat = makeToonMat(PALETTE.chrome);
+  const caliperMat = makeToonMat(PALETTE.amber, {
+    emissive: new THREE.Color(PALETTE.cyan),
+    emissiveIntensity: 0.0,
+  });
 
-  // 1. Torso Assembly: barrel chest + sloped shoulder hump + rounded rump + shaded belly
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.78, 0.84), mainMat);
-  chest.position.set(-0.24, 0.76, 0);
-  g.add(chest);
+  // 1. Wheels (Radius 0.26 -> centered at y = 0.26 so bottom touches y = 0.00 cleanly)
+  const wheels = [];
+  const wheelXs = [-0.62, 0.62]; // rear, front
+  for (let w = 0; w < 2; w++) {
+    const wg = new THREE.Group();
+    wg.position.set(wheelXs[w], 0.26, 0);
 
-  const shoulderHump = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.22, 0.72), mainMat);
-  shoulderHump.position.set(-0.30, 1.20, 0);
-  g.add(shoulderHump);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.13, 12), tireMat);
+    tire.rotation.x = Math.PI * 0.5;
+    wg.add(tire);
 
-  const rump = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.74, 0.82), mainMat);
-  rump.position.set(0.46, 0.78, 0);
-  g.add(rump);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.145, 10), rimMat);
+    rim.rotation.x = Math.PI * 0.5;
+    wg.add(rim);
 
-  // Shaded underbelly & fur tufts so bear stands out starkly from white ice!
-  const belly = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.16, 0.72), shadeMat);
-  belly.position.set(0.10, 0.39, 0);
-  g.add(belly);
-
-  // Fluffy dorsal & flank fur ridges
-  const spineTuft = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.12, 0.56), mainMat);
-  spineTuft.position.set(0.38, 1.17, 0);
-  g.add(spineTuft);
-
-  const tailBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.20), mainMat);
-  tailBase.position.set(0.91, 0.92, 0);
-  g.add(tailBase);
-  const tailTip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.14), shadeMat);
-  tailTip.position.set(0.98, 0.87, 0);
-  g.add(tailTip);
-
-  // 2. Muscular Neck + Detailed Head (cheek tufts, brow, tapered snout, wet nose, eyes, ears)
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.54, 0.62), mainMat);
-  neck.position.set(-0.74, 0.92, 0);
-  neck.rotation.z = 0.16;
-  g.add(neck);
-
-  const headGroup = new THREE.Group();
-  headGroup.position.set(-1.10, 1.04, 0);
-  g.add(headGroup);
-
-  const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.44, 0.52), mainMat);
-  headGroup.add(cranium);
-
-  const cheekTufts = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.60), shadeMat);
-  cheekTufts.position.set(0.06, -0.08, 0);
-  headGroup.add(cheekTufts);
-
-  const browRidge = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.10, 0.46), mainMat);
-  browRidge.position.set(-0.14, 0.20, 0);
-  headGroup.add(browRidge);
-
-  const snoutBridge = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.26, 0.34), mainMat);
-  snoutBridge.position.set(-0.42, -0.06, 0);
-  headGroup.add(snoutBridge);
-
-  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, 0.28), shadeMat);
-  jaw.position.set(-0.38, -0.20, 0);
-  headGroup.add(jaw);
-
-  // Wet black nose + nostrils
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.16), darkMat);
-  nose.position.set(-0.62, 0.01, 0);
-  headGroup.add(nose);
-
-  // Rounded Ears with dark inner pockets & Glossy Pixel Eyes
-  for (const side of [-1, 1]) {
-    const earOuter = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.12), mainMat);
-    earOuter.position.set(0.12, 0.28, side * 0.21);
-    headGroup.add(earOuter);
-
-    const earInner = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.06), padMat);
-    earInner.position.set(0.07, 0.27, side * 0.21);
-    headGroup.add(earInner);
-
-    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.05), darkMat);
-    eye.position.set(-0.24, 0.07, side * 0.25);
-    headGroup.add(eye);
-
-    const eyeGlint = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), eyeHighlightMat);
-    eyeGlint.position.set(-0.25, 0.09, side * 0.27);
-    headGroup.add(eyeGlint);
-  }
-
-  // 3. Articulated 2-Segment Limbs + Broad Snowshoe Paws + Claws
-  // Hip pivots at y = 0.44; leg height reaches cleanly down to y = 0.00
-  const legs = [];
-  const legSpecs = [
-    { x: -0.44, y: 0.44, z: 0.34, front: true },
-    { x: -0.44, y: 0.44, z: -0.34, front: true },
-    { x: 0.54, y: 0.44, z: 0.34, front: false },
-    { x: 0.54, y: 0.44, z: -0.34, front: false },
-  ];
-
-  for (const spec of legSpecs) {
-    const legPivot = new THREE.Group();
-    legPivot.position.set(spec.x, spec.y, spec.z);
-
-    // Muscular upper shoulder/thigh
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.28), mainMat);
-    upper.position.set(0, -0.10, 0);
-    legPivot.add(upper);
-
-    // Lower limb + shaded ankle
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.20, 0.24), shadeMat);
-    lower.position.set(0, -0.28, 0);
-    legPivot.add(lower);
-
-    // Broad Snowshoe Paw + 3 visible toe blocks + dark claws
-    const paw = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.10, 0.30), mainMat);
-    paw.position.set(-0.05, -0.39, 0);
-    legPivot.add(paw);
-
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.03, 0.26), padMat);
-    sole.position.set(-0.05, -0.44, 0);
-    legPivot.add(sole);
-
-    for (const tz of [-0.09, 0, 0.09]) {
-      const claw = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.05), clawMat);
-      claw.position.set(-0.24, -0.41, tz);
-      legPivot.add(claw);
+    // Spokes (Classic = thin radial spokes, CB350 = chunky alloy Y-bars + crimson accent ring)
+    const spokeCount = isClassic ? 4 : 3;
+    for (let s = 0; s < spokeCount; s++) {
+      const spoke = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, isClassic ? 0.025 : 0.048, 0.155),
+        spokeMat,
+      );
+      spoke.rotation.z = (s / spokeCount) * Math.PI;
+      wg.add(spoke);
     }
 
-    g.add(legPivot);
-    legs.push(legPivot);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.17, 8), chromeMat);
+    hub.rotation.x = Math.PI * 0.5;
+    wg.add(hub);
+
+    // Front brake disc is mounted via frontDiscAssembly so it always faces the camera
+    root.add(wg);
+    wheels.push(wg);
   }
 
-  g.scale.setScalar(scale);
-  return { group: g, legs, mainMat, shadeMat, headGroup };
-}
-
-// Helper: Build Jagged Pixel Iceberg (with stipple ice texture)
-function buildIceberg(width, height, depth, colorTop = PALETTE.bearWhite, colorSide = PALETTE.iceWall) {
-  const g = new THREE.Group();
-  const spire1 = new THREE.Mesh(
-    new THREE.ConeGeometry(width * 0.55, height, 5),
-    makeToonMat(colorSide, { map: texStippleIce }),
+  // Front brake disc + caliper assembly (swaps z-side so 310mm disc always faces camera)
+  const frontDiscAssembly = new THREE.Group();
+  const frontDiscMat = discMat;
+  const frontDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(isClassic ? 0.12 : 0.17, isClassic ? 0.12 : 0.17, 0.026, 12),
+    frontDiscMat,
   );
-  spire1.position.y = height * 0.5;
-  g.add(spire1);
+  frontDisc.rotation.x = Math.PI * 0.5;
+  frontDisc.position.set(0.62, 0.26, 0.095);
+  frontDiscAssembly.add(frontDisc);
 
-  const spire2 = new THREE.Mesh(
-    new THREE.ConeGeometry(width * 0.38, height * 0.72, 5),
-    makeToonMat(colorTop, { map: texDitherFur }),
-  );
-  spire2.position.set(width * 0.28, height * 0.36, depth * 0.15);
-  g.add(spire2);
+  const frontCaliper = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.115, 0.06), caliperMat);
+  frontCaliper.position.set(0.54, 0.33, 0.105);
+  frontDiscAssembly.add(frontCaliper);
 
-  const base = new THREE.Mesh(
-    new THREE.CylinderGeometry(width * 0.65, width * 0.75, 0.35, 6),
-    makeToonMat(PALETTE.iceCyan, { map: texStippleIce }),
+  // Subtle dark disc inner carrier ring for crisp pixel silhouette
+  const discCarrier = new THREE.Mesh(
+    new THREE.CylinderGeometry(isClassic ? 0.065 : 0.09, isClassic ? 0.065 : 0.09, 0.032, 8),
+    frameMat,
   );
-  base.position.y = 0.12;
-  g.add(base);
-  return g;
+  discCarrier.rotation.x = Math.PI * 0.5;
+  discCarrier.position.set(0.62, 0.26, 0.095);
+  frontDiscAssembly.add(discCarrier);
+  root.add(frontDiscAssembly);
+
+  // Ground contact shadow pad (prevents floating look on asphalt & scales)
+  const contactShadow = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.76, 0.76, 0.01, 12),
+    new THREE.MeshBasicMaterial({ color: 0x090d14, transparent: true, opacity: 0.45 }),
+  );
+  contactShadow.scale.set(1.12, 1, 0.36);
+  contactShadow.position.set(0, 0.005, 0);
+  root.add(contactShadow);
+
+  // 2. Tubular Frame, Swingarm & Twin Rear Shocks
+  const swingarm = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.065, 0.18), frameMat);
+  swingarm.position.set(-0.29, 0.28, 0);
+  chassis.add(swingarm);
+
+  const cradleBottom = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 0.22), frameMat);
+  cradleBottom.position.set(0.06, 0.22, 0);
+  chassis.add(cradleBottom);
+
+  const backbone = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.08, 0.16), frameMat);
+  backbone.position.set(0.02, 0.58, 0);
+  backbone.rotation.z = -0.18;
+  chassis.add(backbone);
+
+  const neckTube = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.14), frameMat);
+  neckTube.position.set(0.36, 0.65, 0);
+  neckTube.rotation.z = 0.38;
+  chassis.add(neckTube);
+
+  for (const side of [-1, 1]) {
+    const shock = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 6), chromeMat);
+    shock.position.set(-0.46, 0.43, side * 0.125);
+    shock.rotation.z = -0.32;
+    chassis.add(shock);
+  }
+
+  // 3. Front Telescopic Forks, Fender, Headlamp & Handlebars
+  for (const side of [-1, 1]) {
+    const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.64, 6), chromeMat);
+    fork.position.set(0.49, 0.51, side * 0.095);
+    fork.rotation.z = 0.40;
+    chassis.add(fork);
+  }
+
+  const frontFender = new THREE.Mesh(
+    new THREE.BoxGeometry(0.34, 0.065, 0.17),
+    isClassic ? tankMat : makeToonMat(PALETTE.darkSkin),
+  );
+  frontFender.position.set(0.62, 0.52, 0);
+  frontFender.rotation.z = -0.25;
+  chassis.add(frontFender);
+
+  const rearFender = new THREE.Mesh(
+    new THREE.BoxGeometry(0.42, 0.07, 0.19),
+    isClassic ? tankMat : makeToonMat(PALETTE.darkSkin),
+  );
+  rearFender.position.set(-0.62, 0.53, 0);
+  rearFender.rotation.z = 0.32;
+  chassis.add(rearFender);
+
+  // Round Headlamp Assembly (Casquette + Visor for Classic 350 vs LED Halo for CB350)
+  const headlampHousing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.095, 0.14, 10),
+    isClassic ? chromeMat : frameMat,
+  );
+  headlampHousing.rotation.z = -Math.PI * 0.5;
+  headlampHousing.position.set(0.55, 0.74, 0);
+  chassis.add(headlampHousing);
+
+  const headlampLens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.095, 0.095, 0.03, 10),
+    lampLensMat,
+  );
+  headlampLens.rotation.z = -Math.PI * 0.5;
+  headlampLens.position.set(0.62, 0.74, 0);
+  chassis.add(headlampLens);
+
+  if (isClassic) {
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.035, 0.18), chromeMat);
+    visor.position.set(0.59, 0.84, 0);
+    chassis.add(visor);
+  } else {
+    const drlRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.09, 0.016, 6, 10),
+      new THREE.MeshBasicMaterial({ color: PALETTE.cyan }),
+    );
+    drlRing.rotation.y = Math.PI * 0.5;
+    drlRing.position.set(0.635, 0.74, 0);
+    chassis.add(drlRing);
+  }
+
+  // Handlebars, Grips & Mirrors
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.56, 6), chromeMat);
+  bar.rotation.x = Math.PI * 0.5;
+  bar.position.set(0.36, 0.84, 0);
+  chassis.add(bar);
+
+  for (const side of [-1, 1]) {
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.11, 6), frameMat);
+    grip.rotation.x = Math.PI * 0.5;
+    grip.position.set(0.36, 0.84, side * 0.27);
+    chassis.add(grip);
+
+    const mirrorStem = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.13, 0.025), chromeMat);
+    mirrorStem.position.set(0.38, 0.92, side * 0.22);
+    chassis.add(mirrorStem);
+
+    const mirrorHead = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 0.09), chromeMat);
+    mirrorHead.position.set(0.38, 0.99, side * 0.22);
+    chassis.add(mirrorHead);
+  }
+
+  // 4. 350cc Air-Cooled Single-Cylinder Engine + Glowing Power Core
+  const crankcase = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.27), engineBlockMat);
+  crankcase.position.set(0.01, 0.31, 0);
+  chassis.add(crankcase);
+
+  const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.105, 0.25, 8), engineBlockMat);
+  cylinder.position.set(0.05, 0.51, 0);
+  cylinder.rotation.z = -0.1;
+  chassis.add(cylinder);
+
+  for (let f = 0; f < 4; f++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.025, 0.25), chromeMat);
+    fin.position.set(0.05, 0.43 + f * 0.052, 0);
+    chassis.add(fin);
+  }
+
+  const engineCore = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.16, 0.29), engineGlowMat);
+  engineCore.position.set(0.05, 0.50, 0);
+  chassis.add(engineCore);
+
+  // Instrument Cluster (Twin Retro Analog Pods vs Sleek Digital-Round Meter)
+  if (isClassic) {
+    for (const side of [-1, 1]) {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.055, 8), chromeMat);
+      pod.position.set(0.42, 0.90, side * 0.055);
+      pod.rotation.z = 0.35;
+      chassis.add(pod);
+    }
+  } else {
+    const meterPod = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.05, 8), frameMat);
+    meterPod.position.set(0.43, 0.90, 0);
+    meterPod.rotation.z = 0.42;
+    chassis.add(meterPod);
+
+    const meterScreen = new THREE.Mesh(
+      new THREE.BoxGeometry(0.065, 0.015, 0.065),
+      new THREE.MeshBasicMaterial({ color: PALETTE.cyan }),
+    );
+    meterScreen.position.set(0.42, 0.928, 0);
+    meterScreen.rotation.z = 0.42;
+    chassis.add(meterScreen);
+  }
+
+  // Tail Lamp Pod
+  const tailLamp = new THREE.Mesh(
+    new THREE.BoxGeometry(0.07, 0.075, 0.11),
+    new THREE.MeshBasicMaterial({ color: PALETTE.coral }),
+  );
+  tailLamp.position.set(-0.80, 0.59, 0);
+  chassis.add(tailLamp);
+
+  // Exhaust Header + Distinct Exhaust Pipe inside swappable group (always visible from camera)
+  const exhaustGroup = new THREE.Group();
+  const headerPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.34, 6), chromeMat);
+  headerPipe.position.set(0.20, 0.38, 0.13);
+  headerPipe.rotation.z = 0.55;
+  exhaustGroup.add(headerPipe);
+
+  if (isClassic) {
+    const peashooter = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.042, 0.88, 8), chromeMat);
+    peashooter.rotation.z = Math.PI * 0.5;
+    peashooter.position.set(-0.24, 0.21, 0.14);
+    exhaustGroup.add(peashooter);
+  } else {
+    const midPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.46, 8), chromeMat);
+    midPipe.rotation.z = Math.PI * 0.5;
+    midPipe.position.set(-0.04, 0.22, 0.14);
+    exhaustGroup.add(midPipe);
+
+    const upsweptCan = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.044, 0.52, 8), chromeMat);
+    upsweptCan.rotation.z = Math.PI * 0.5 - 0.30;
+    upsweptCan.position.set(-0.46, 0.31, 0.15);
+    exhaustGroup.add(upsweptCan);
+  }
+  chassis.add(exhaustGroup);
+
+  const setCameraSide = (sideSign) => {
+    // sideSign = 1 means local +Z faces camera; -1 flips exhaust & disc to local -Z
+    const s = sideSign < 0 ? -1 : 1;
+    exhaustGroup.scale.z = s;
+    frontDiscAssembly.scale.z = s;
+  };
+
+  // 5. Fuel Tank (Teardrop Classic vs Broad 15L CB350) & Retro/Stepped Saddle
+  const tank = new THREE.Mesh(
+    new THREE.BoxGeometry(isClassic ? 0.50 : 0.56, isClassic ? 0.24 : 0.27, isClassic ? 0.29 : 0.34),
+    tankMat,
+  );
+  tank.position.set(0.16, 0.71, 0);
+  tank.rotation.z = isClassic ? -0.10 : -0.05;
+  chassis.add(tank);
+
+  const tankTop = new THREE.Mesh(
+    new THREE.BoxGeometry(isClassic ? 0.38 : 0.44, 0.07, isClassic ? 0.22 : 0.26),
+    tankMat,
+  );
+  tankTop.position.set(0.16, 0.84, 0);
+  chassis.add(tankTop);
+
+  const stripe = new THREE.Mesh(
+    new THREE.BoxGeometry(isClassic ? 0.42 : 0.48, 0.045, isClassic ? 0.305 : 0.355),
+    stripeMat,
+  );
+  stripe.position.set(0.16, 0.71, 0);
+  stripe.rotation.z = isClassic ? -0.10 : -0.05;
+  chassis.add(stripe);
+
+  const fuelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 8), chromeMat);
+  fuelCap.position.set(0.22, 0.88, 0);
+  chassis.add(fuelCap);
+
+  // Saddle
+  if (isClassic) {
+    const riderSeat = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.26), seatMat);
+    riderSeat.position.set(-0.22, 0.64, 0);
+    chassis.add(riderSeat);
+
+    const pillionPad = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.22), seatMat);
+    pillionPad.position.set(-0.54, 0.66, 0);
+    chassis.add(pillionPad);
+  } else {
+    const roadsterSeat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.095, 0.25), seatMat);
+    roadsterSeat.position.set(-0.34, 0.63, 0);
+    roadsterSeat.rotation.z = 0.08;
+    chassis.add(roadsterSeat);
+
+    const grabRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.24), chromeMat);
+    grabRail.position.set(-0.66, 0.67, 0);
+    chassis.add(grabRail);
+  }
+
+  root.scale.setScalar(scale);
+  return {
+    root,
+    chassis,
+    wheels,
+    engineGlowMat,
+    caliperMat,
+    lampLensMat,
+    contactShadow,
+    setCameraSide,
+  };
 }
 
 // ============================================================================
-// Persistent Arctic Circle Backdrop (Sea, Distant Floes, Icebergs, Aurora)
+// Persistent 16-Bit Arcade Highway Environment (Road, Kerbs, Skyline, Clouds)
 // ============================================================================
-const arcticEnv = new THREE.Group();
-scene.add(arcticEnv);
+const highwayEnv = new THREE.Group();
+scene.add(highwayEnv);
 
-// Deep Arctic Sea Plane (y = -0.38 so ice floe edges & waterlines sit cleanly above it)
-const seaPlane = new THREE.Mesh(
-  new THREE.PlaneGeometry(46, 46),
-  makeToonMat(PALETTE.oceanDeep),
+// Terrain Shoulders (flanking the road)
+const shoulderMat = makeToonMat(PALETTE.roadShoulder, { map: texStippleAsphalt });
+const groundPlane = new THREE.Mesh(new THREE.PlaneGeometry(46, 36), shoulderMat);
+groundPlane.rotation.x = -Math.PI * 0.5;
+groundPlane.position.set(0, -0.04, -4);
+highwayEnv.add(groundPlane);
+
+// 16-Bit Asphalt Road (top at y = 0.00)
+const roadMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(28, 0.14, 3.3),
+  makeToonMat(PALETTE.asphalt, { map: texStippleAsphalt }),
 );
-seaPlane.rotation.x = -Math.PI * 0.5;
-seaPlane.position.set(0, -0.48, -4);
-arcticEnv.add(seaPlane);
+roadMesh.position.set(0, -0.07, 0);
+highwayEnv.add(roadMesh);
 
-// Pixel Water Sheen Strips (ice lead reflections)
-const sheenMat = new THREE.MeshBasicMaterial({ color: PALETTE.oceanSurface });
-for (let i = 0; i < 6; i++) {
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(3.5 + (i % 3) * 1.4, 0.02, 0.35), sheenMat);
-  strip.position.set(-4.5 + i * 1.9, -0.46, -2.5 - (i % 3) * 2.2);
-  arcticEnv.add(strip);
+// Pixel Kerb Blocks along front & back edges of road (animated scrolling in Round 3)
+const kerbBlocks = [];
+const kerbMatA = makeToonMat(PALETTE.amber);
+const kerbMatB = makeToonMat(PALETTE.obsidian);
+for (let i = -8; i <= 8; i++) {
+  for (const kz of [-1.72, 1.72]) {
+    const kerb = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.07, 0.18),
+      i % 2 === 0 ? kerbMatA : kerbMatB,
+    );
+    kerb.position.set(i * 1.2, 0.02, kz);
+    highwayEnv.add(kerb);
+    kerbBlocks.push({ mesh: kerb, baseX: i * 1.2 });
+  }
 }
 
-// Surrounding Drifting Sea-Ice Floes
-const floeConfigs = [
-  [-3.8, -0.32, -2.4, 1.35, 0.28],
-  [3.6, -0.34, -2.1, 1.25, 0.26],
-  [-4.4, -0.35, 1.6, 1.05, 0.24],
-  [3.9, -0.35, 1.8, 0.95, 0.24],
-  [-1.8, -0.33, -5.2, 1.80, 0.32],
-  [2.5, -0.33, -5.8, 1.55, 0.30],
+// Center Dashed Yellow Lane Stripes (animated scrolling in Round 3)
+const roadDashes = [];
+const dashMat = new THREE.MeshBasicMaterial({ color: PALETTE.amberBright });
+for (let i = -7; i <= 7; i++) {
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.014, 0.10), dashMat);
+  dash.position.set(i * 1.35, 0.008, 0);
+  highwayEnv.add(dash);
+  roadDashes.push({ mesh: dash, baseX: i * 1.35 });
+}
+
+// Roadside Pixel Trees, Streetlamps & Kilometer Posts (highway motion parallax in Round 3)
+const roadsideProps = [];
+const trunkMat = makeToonMat(PALETTE.reLeather);
+const leafMat = makeToonMat(0x28784c);
+const lampPoleMat = makeToonMat(PALETTE.steelMuted);
+const lampGlowMat = new THREE.MeshBasicMaterial({ color: PALETTE.amberBright });
+const kmPostMat = makeToonMat(PALETTE.chrome);
+for (let i = -4; i <= 4; i++) {
+  const bx = i * 2.4 + 0.6;
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, 0.18), trunkMat);
+  trunk.position.y = 0.26;
+  const crown1 = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.44, 0.54), leafMat);
+  crown1.position.y = 0.68;
+  const crown2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.30, 0.38), leafMat);
+  crown2.position.y = 1.00;
+  tree.add(trunk, crown1, crown2);
+  tree.position.set(bx, -0.02, -2.55);
+  highwayEnv.add(tree);
+  roadsideProps.push({ mesh: tree, baseX: bx });
+
+  // Alternating pixel highway lamppost and kilometer marker post
+  if (i % 2 === 0) {
+    const lamp = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.85, 0.08), lampPoleMat);
+    pole.position.y = 0.92;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.08), lampPoleMat);
+    arm.position.set(0, 1.82, 0.18);
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.14), lampGlowMat);
+    bulb.position.set(0, 1.75, 0.32);
+    lamp.add(pole, arm, bulb);
+    const lx = bx + 1.15;
+    lamp.position.set(lx, -0.02, -2.05);
+    highwayEnv.add(lamp);
+    roadsideProps.push({ mesh: lamp, baseX: lx });
+  } else {
+    const kmPost = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.12), kmPostMat);
+    base.position.y = 0.14;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.12), makeToonMat(PALETTE.amber));
+    cap.position.y = 0.33;
+    kmPost.add(base, cap);
+    const kx = bx + 1.1;
+    kmPost.position.set(kx, -0.02, -1.96);
+    highwayEnv.add(kmPost);
+    roadsideProps.push({ mesh: kmPost, baseX: kx });
+  }
+}
+
+// Distant 16-Bit City / Mountain Horizon Silhouettes with Lit Pixel Windows
+const skylineMat = makeToonMat(PALETTE.horizonCity);
+const winAmberMat = new THREE.MeshBasicMaterial({ color: PALETTE.amberBright });
+const winCyanMat = new THREE.MeshBasicMaterial({ color: PALETTE.cyan });
+const skylineSpecs = [
+  [-6.2, 1.1, -10.5, 1.4, 2.2, 1.2],
+  [-4.4, 1.5, -11.0, 1.2, 3.0, 1.1],
+  [-2.6, 0.9, -10.2, 1.5, 1.8, 1.2],
+  [-0.8, 1.7, -11.2, 1.3, 3.4, 1.2],
+  [1.1, 1.2, -10.4, 1.4, 2.4, 1.2],
+  [2.9, 1.8, -11.0, 1.3, 3.6, 1.2],
+  [4.8, 1.0, -10.3, 1.5, 2.0, 1.2],
+  [6.6, 1.4, -10.8, 1.2, 2.8, 1.1],
 ];
-for (const [fx, fy, fz, fr, fh] of floeConfigs) {
-  const floeGroup = new THREE.Group();
-  const top = new THREE.Mesh(
-    new THREE.CylinderGeometry(fr, fr * 1.06, fh * 0.45, 7),
-    makeToonMat(PALETTE.snowIce),
-  );
-  top.position.y = fh * 0.25;
-  const edge = new THREE.Mesh(
-    new THREE.CylinderGeometry(fr * 1.05, fr * 0.94, fh * 0.55, 7),
-    makeToonMat(PALETTE.iceWall),
-  );
-  edge.position.y = -fh * 0.25;
-  floeGroup.add(top, edge);
-  floeGroup.position.set(fx, fy, fz);
-  arcticEnv.add(floeGroup);
+for (let bi = 0; bi < skylineSpecs.length; bi++) {
+  const [sx, sy, sz, sw, sh, sd] = skylineSpecs[bi];
+  const bldg = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, sd), skylineMat);
+  bldg.position.set(sx, sy - 0.04, sz);
+  highwayEnv.add(bldg);
+  const rows = Math.max(2, Math.floor(sh / 0.6));
+  for (let r = 0; r < rows; r++) {
+    for (const wx of [-0.28, 0.28]) {
+      if ((bi + r + (wx > 0 ? 1 : 0)) % 3 === 0) continue;
+      const win = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.14, 0.06),
+        (bi + r) % 2 === 0 ? winAmberMat : winCyanMat,
+      );
+      win.position.set(sx + wx, 0.35 + r * 0.56, sz + sd * 0.5 + 0.02);
+      highwayEnv.add(win);
+    }
+  }
 }
 
-// Distant Arctic Icebergs along the Horizon
-const bergSpecs = [
-  [-5.2, -0.48, -8.5, 1.9, 3.2, 1.8],
-  [-1.6, -0.48, -10.5, 2.5, 4.4, 2.2],
-  [3.4, -0.48, -9.2, 2.1, 3.6, 2.0],
-  [6.2, -0.48, -7.8, 1.5, 2.5, 1.4],
-];
-for (const [bx, by, bz, bw, bh, bd] of bergSpecs) {
-  const berg = buildIceberg(bw, bh, bd);
-  berg.position.set(bx, by, bz);
-  arcticEnv.add(berg);
-}
-
-// Drifting 3D Pixel Clouds high in the Arctic Sky (replaces night aurora)
+// Drifting 3D Pixel Clouds high in the Sky
 const cloudClusters = [];
 const cloudGroup = new THREE.Group();
-cloudGroup.position.set(0, 3.4, -11.5);
-arcticEnv.add(cloudGroup);
-const cloudMat = makeToonMat(PALETTE.cloudWhite, { map: texDitherFur });
+cloudGroup.position.set(0, 3.35, -11.5);
+highwayEnv.add(cloudGroup);
+const cloudMat = makeToonMat(PALETTE.cloudWhite, { map: texDitherMetal });
 const cloudSpecs = [
-  [-3.8, 0.4, 0.0, 1.5, 0.48],
-  [-3.1, 0.65, 0.1, 0.9, 0.42],
-  [0.6, -0.1, -0.5, 1.7, 0.50],
-  [1.2, 0.2, -0.4, 1.0, 0.40],
-  [4.0, 0.5, 0.2, 1.4, 0.45],
+  [-3.8, 0.4, 0.0, 1.5, 0.45],
+  [-3.1, 0.65, 0.1, 0.9, 0.40],
+  [0.6, -0.1, -0.5, 1.7, 0.48],
+  [1.2, 0.2, -0.4, 1.0, 0.38],
+  [4.0, 0.5, 0.2, 1.4, 0.42],
 ];
 for (const [cx, cy, cz, cw, ch] of cloudSpecs) {
   const puff = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, 0.35), cloudMat);
@@ -935,429 +1167,347 @@ for (const [cx, cy, cz, cw, ch] of cloudSpecs) {
 }
 
 // ============================================================================
-// RIG A: Sea Ice Striding Polar Bear + Ice Pressure Ridge (0.0s-2.0s, 3.25s-4.5s, 9.5s-10.0s)
+// Hero Motorcycle Instances (Left: Royal Enfield Classic 350, Right: Honda CB350)
 // ============================================================================
-const rigIce = new THREE.Group();
-scene.add(rigIce);
+const reBike = buildPixelMotorcycle({ isClassic: true, scale: 0.72 });
+scene.add(reBike.root);
 
-// Main Sea-Ice Floe with faceted blue ice wall & snow cornice ridges
-const mainFloeTop = new THREE.Mesh(
-  new THREE.CylinderGeometry(2.65, 2.82, 0.22, 9),
-  makeToonMat(PALETTE.snowIce),
-);
-mainFloeTop.position.set(0, -0.11, 0);
-rigIce.add(mainFloeTop);
+const cbBike = buildPixelMotorcycle({ isClassic: false, scale: 0.72 });
+scene.add(cbBike.root);
 
-const mainFloeWall = new THREE.Mesh(
-  new THREE.CylinderGeometry(2.80, 2.52, 0.40, 9),
-  makeToonMat(PALETTE.iceWall),
-);
-mainFloeWall.position.set(0, -0.40, 0);
-rigIce.add(mainFloeWall);
-
-// Jagged Ice Ridge & Snow Hummocks on edge of main floe (clear of bear path)
-const ridgeBlocks = [
-  [-1.95, 0.12, -1.15, 0.65, 0.42, 0.55],
-  [-1.55, 0.08, -1.45, 0.52, 0.28, 0.44],
-  [1.85, 0.15, -1.25, 0.72, 0.48, 0.58],
-  [2.15, 0.08, -0.75, 0.42, 0.24, 0.40],
-];
-for (const [rx, ry, rz, rw, rh, rd] of ridgeBlocks) {
-  const chunk = new THREE.Mesh(
-    new THREE.BoxGeometry(rw, rh, rd),
-    makeToonMat(PALETTE.iceCyan),
-  );
-  chunk.position.set(rx, ry, rz);
-  chunk.rotation.y = rx * 0.4;
-  rigIce.add(chunk);
-}
-
-const walkBear = buildDetailedPolarBear({ scale: 0.96 });
-walkBear.group.position.set(0.10, 0.0, 0.15);
-rigIce.add(walkBear.group);
-
-// Exhaled breath frost puffs from bear snout (adds living Arctic cold feedback)
-const breathPuffs = [];
-for (let i = 0; i < 4; i++) {
+// Exhaust Rev Puffs for Intro / Power / Race
+const exhaustPuffs = [];
+for (let i = 0; i < 6; i++) {
   const puff = new THREE.Mesh(
-    new THREE.BoxGeometry(0.11, 0.09, 0.09),
-    new THREE.MeshBasicMaterial({ color: 0xebf6ff, transparent: true, opacity: 0.75 }),
+    new THREE.BoxGeometry(0.08, 0.07, 0.07),
+    new THREE.MeshBasicMaterial({ color: 0xdceaf7, transparent: true, opacity: 0.75 }),
   );
-  rigIce.add(puff);
-  breathPuffs.push(puff);
+  scene.add(puff);
+  exhaustPuffs.push(puff);
 }
-
-const anchorWalkBear = new THREE.Object3D();
-anchorWalkBear.position.set(0.05, 0.85, 0.15);
-rigIce.add(anchorWalkBear);
 
 // ============================================================================
-// RIG B: Sliced Snow-Drift Den Cutaway with Mother + Cubs (2.0s - 3.25s)
+// Round-Specific 3D Props (VS, Power Bars, Weight Scales, Mileage Bars, Tech Cubes, Coins)
 // ============================================================================
-const rigDen = new THREE.Group();
-scene.add(rigDen);
 
-// Thick Arctic Snow Bank Floor & Surrounding Drift Mounds
-const denFloor = new THREE.Mesh(
-  new THREE.CylinderGeometry(2.95, 3.25, 0.34, 12),
-  makeToonMat(PALETTE.snowIce),
+// --- INTRO: 3D Arcade VS Emblem (0.00s - 1.50s) ---
+const vsPropGroup = new THREE.Group();
+vsPropGroup.position.set(0, 1.08, 0.05);
+scene.add(vsPropGroup);
+
+const vsBackingRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.28, 0.045, 6, 8),
+  makeToonMat(PALETTE.amberBright, { emissive: new THREE.Color(PALETTE.amber), emissiveIntensity: 0.35 }),
 );
-denFloor.position.set(0, -1.17, 0);
-rigDen.add(denFloor);
+vsPropGroup.add(vsBackingRing);
 
-const denWallBase = new THREE.Mesh(
-  new THREE.CylinderGeometry(3.22, 2.95, 0.30, 12),
-  makeToonMat(PALETTE.iceWall),
+const vsCore = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.18, 0),
+  makeToonMat(PALETTE.coral, { emissive: new THREE.Color(PALETTE.coral), emissiveIntensity: 0.45 }),
 );
-denWallBase.position.set(0, -1.48, 0);
-rigDen.add(denWallBase);
+vsCore.position.z = 0.05;
+vsPropGroup.add(vsCore);
 
-// Sliced Snow-Drift Arch (top floor y = -1.00)
-const denArch = new THREE.Mesh(
-  createArchGeometry(1.82, 2.48, 1.45, 0, Math.PI, 16),
-  makeToonMat(PALETTE.bearWhite),
+const vsBoltL = new THREE.Mesh(
+  new THREE.BoxGeometry(0.06, 0.34, 0.05),
+  new THREE.MeshBasicMaterial({ color: PALETTE.cyan }),
 );
-denArch.position.set(0, -1.00, -1.45);
-rigDen.add(denArch);
-
-const denSliceRim = new THREE.Mesh(
-  createArchGeometry(1.82, 2.48, 0.06, 0, Math.PI, 16),
-  makeToonMat(PALETTE.steelLight),
+vsBoltL.position.set(-0.08, 0, -0.02);
+vsBoltL.rotation.z = -0.35;
+const vsBoltR = new THREE.Mesh(
+  new THREE.BoxGeometry(0.06, 0.34, 0.05),
+  new THREE.MeshBasicMaterial({ color: PALETTE.amberBright }),
 );
-denSliceRim.position.set(0, -1.00, 0.0);
-rigDen.add(denSliceRim);
+vsBoltR.position.set(0.08, 0, -0.02);
+vsBoltR.rotation.z = 0.35;
+vsPropGroup.add(vsBoltL, vsBoltR);
 
-// Warm glowing thermal dome backdrop inside snow cave
-const denWarmMat = new THREE.MeshBasicMaterial({
-  color: PALETTE.coral,
-  transparent: true,
-  opacity: 0.28,
-});
-const denWarmCore = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.55, 1.55, 0.08, 14, 1, false, 0, Math.PI),
-  denWarmMat,
-);
-denWarmCore.rotation.x = Math.PI * 0.5;
-denWarmCore.rotation.z = Math.PI * 0.5;
-denWarmCore.position.set(0, -0.96, -1.36);
-rigDen.add(denWarmCore);
+// --- ROUND 1: Horizontal 3D Dyno Power Stat Bars above bikes (zero clipping!) ---
+const powerPropGroup = new THREE.Group();
+scene.add(powerPropGroup);
 
-// Exterior Ice Crystals & Wind-Carved Snow Cornice flanking den
-for (const side of [-1, 1]) {
-  const drift = new THREE.Mesh(
-    new THREE.ConeGeometry(0.65, 0.95, 5),
-    makeToonMat(PALETTE.iceCyan),
-  );
-  drift.position.set(side * 2.55, -0.58, -0.35);
-  rigDen.add(drift);
+const barTrackMat = makeToonMat(PALETTE.obsidian);
+const reBarTrack = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.17, 0.08), barTrackMat);
+reBarTrack.position.set(0, 1.44, -0.08);
+const cbBarTrack = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.17, 0.08), barTrackMat);
+cbBarTrack.position.set(0, 1.16, -0.08);
+powerPropGroup.add(reBarTrack, cbBarTrack);
+
+const rePowerSegs = [];
+const cbPowerSegs = [];
+const reBarMat = makeToonMat(PALETTE.amber, { emissive: new THREE.Color(PALETTE.amber), emissiveIntensity: 0.28 });
+const cbBarMat = makeToonMat(PALETTE.cyan, { emissive: new THREE.Color(PALETTE.cyan), emissiveIntensity: 0.38 });
+
+// RE stops at 8/10 (~20.2 bhp / 27 Nm); CB350 surges to 10/10 (21 bhp / 30 Nm)
+for (let i = 0; i < 8; i++) {
+  const seg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.115, 0.12), reBarMat);
+  seg.position.set(-0.90 + i * 0.195, 1.44, -0.03);
+  powerPropGroup.add(seg);
+  rePowerSegs.push(seg);
 }
-
-// Detailed Mother Bear + Two Detailed Cubs glowing warm inside
-const momBear = buildDetailedPolarBear({
-  scale: 0.72,
-  furMain: 0xffe6c7,
-  furShade: 0xffb878,
-  glowing: true,
-});
-momBear.group.position.set(-0.20, -0.96, -0.48);
-rigDen.add(momBear.group);
-
-const cub1 = buildDetailedPolarBear({
-  scale: 0.34,
-  furMain: 0xffd5a6,
-  furShade: 0xff9f59,
-  glowing: true,
-});
-cub1.group.position.set(0.75, -0.96, 0.16);
-cub1.group.rotation.y = Math.PI * 0.18;
-rigDen.add(cub1.group);
-
-const cub2 = buildDetailedPolarBear({
-  scale: 0.32,
-  furMain: 0xffd5a6,
-  furShade: 0xff9f59,
-  glowing: true,
-});
-cub2.group.position.set(-0.62, -0.96, 0.20);
-cub2.group.rotation.y = -Math.PI * 0.15;
-rigDen.add(cub2.group);
-
-const anchorDenMoms = new THREE.Object3D();
-anchorDenMoms.position.set(0.05, -0.25, 0.10);
-rigDen.add(anchorDenMoms);
-
-// ============================================================================
-// RIG C: Anatomical Torso Cross-Section (2-Layer Fur + Air + 4" Blubber, 4.5s-7.5s)
-// ============================================================================
-const rigTorso = new THREE.Group();
-scene.add(rigTorso);
-
-// Deep Muscle Core + Rib Bone Cross-Sections (37°C coral core)
-const coreMat = makeToonMat(PALETTE.coral, {
-  emissive: new THREE.Color(PALETTE.coral),
-  emissiveIntensity: 0.45,
-});
-const coreSlab = new THREE.Mesh(new THREE.BoxGeometry(2.90, 0.52, 1.38), coreMat);
-coreSlab.position.set(0, -1.04, 0);
-rigTorso.add(coreSlab);
-
-// 4 Rib Bone Cross-Sections embedded along front face of muscle core
-const ribMat = makeToonMat(PALETTE.bearWhite);
-for (let i = 0; i < 4; i++) {
-  const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 8), ribMat);
-  rib.rotation.x = Math.PI * 0.5;
-  rib.position.set(-1.05 + i * 0.70, -0.96, 0.66);
-  rigTorso.add(rib);
-}
-
-// 4-Inch (10 cm) Thick Blubber Wall (chunky double-row fat lobules with halftone dot texture!)
-const blubberBlocks = [];
-for (let row = 0; row < 2; row++) {
-  for (let col = 0; col < 5; col++) {
-    const bMat = makeToonMat(PALETTE.amber, {
-      map: texHalftoneBlubber,
-      emissive: new THREE.Color(PALETTE.amber),
-      emissiveIntensity: 0.12,
-    });
-    const lobule = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.31, 1.34), bMat);
-    lobule.position.set(-1.14 + col * 0.57, -0.58 + row * 0.34, 0);
-    rigTorso.add(lobule);
-    blubberBlocks.push(lobule);
-  }
-}
-
-// 4" / 10 cm Architectural Ruler Bracket
-const rulerMat = new THREE.MeshBasicMaterial({ color: PALETTE.amberBright });
-const rulerStem = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.68, 0.04), rulerMat);
-rulerStem.position.set(1.58, -0.41, 0.69);
-rigTorso.add(rulerStem);
-for (const ty of [-0.07, -0.75]) {
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.04), rulerMat);
-  cap.position.set(1.52, ty, 0.69);
-  rigTorso.add(cap);
-}
-
-// Black Heat-Trap Skin Layer
-const skinLayer = new THREE.Mesh(
-  new THREE.BoxGeometry(2.90, 0.18, 1.38),
-  makeToonMat(PALETTE.darkSkin),
-);
-skinLayer.position.set(0, 0.04, 0);
-rigTorso.add(skinLayer);
-
-// Layer 1A: Dense Crimped Underfur + Trapped Air Pockets
-const underfurMat = makeToonMat(PALETTE.bearShadow, {
-  emissive: new THREE.Color(0x000000),
-  emissiveIntensity: 0,
-});
-const underfurLayer = new THREE.Mesh(new THREE.BoxGeometry(2.86, 0.36, 1.32), underfurMat);
-underfurLayer.position.set(0, 0.32, 0);
-rigTorso.add(underfurLayer);
-
-const airPockets = [];
-const pocketGeo = new THREE.BoxGeometry(0.15, 0.15, 0.14);
 for (let i = 0; i < 10; i++) {
-  const pMat = new THREE.MeshBasicMaterial({ color: PALETTE.cyan });
-  const pocket = new THREE.Mesh(pocketGeo, pMat);
-  pocket.position.set(-1.16 + i * 0.258, 0.32 + (i % 2 === 0 ? 0.06 : -0.06), 0.69);
-  rigTorso.add(pocket);
-  airPockets.push(pocket);
+  const seg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.115, 0.12), cbBarMat);
+  seg.position.set(-0.90 + i * 0.195, 1.16, -0.03);
+  powerPropGroup.add(seg);
+  cbPowerSegs.push(seg);
 }
 
-// Layer 1B: Outer Hollow Guard Hairs (9 tilted hollow shafts showing open tips)
-const guardHairs = [];
-const hairWallGeo = new THREE.CylinderGeometry(0.105, 0.105, 0.88, 8, 1, true);
-const hairCapGeo = new THREE.RingGeometry(0.052, 0.105, 8);
-for (let i = 0; i < 9; i++) {
-  const hGroup = new THREE.Group();
-  const hMat = makeToonMat(PALETTE.bearWhite, {
-    side: THREE.DoubleSide,
-    emissive: new THREE.Color(0x000000),
-    emissiveIntensity: 0,
-  });
-  const tube = new THREE.Mesh(hairWallGeo, hMat);
-  const topRing = new THREE.Mesh(hairCapGeo, hMat);
-  topRing.rotation.x = -Math.PI * 0.5;
-  topRing.position.y = 0.44;
-  const bore = new THREE.Mesh(
-    new THREE.CircleGeometry(0.052, 8),
-    new THREE.MeshBasicMaterial({ color: PALETTE.cyan }),
+const pullArrow = new THREE.Group();
+const pullMat = new THREE.MeshBasicMaterial({ color: PALETTE.amberBright });
+const pullStem = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.06), pullMat);
+const pullHead = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.14, 4), pullMat);
+pullHead.position.y = 0.14;
+pullHead.rotation.y = Math.PI * 0.25;
+pullArrow.add(pullStem, pullHead);
+pullArrow.position.set(1.08, 1.18, 0.04);
+powerPropGroup.add(pullArrow);
+
+// --- ROUND 2: 3D Digital Weighbridge Scales + Dynamic Springs + 15L Tank Icon ---
+const weightPropGroup = new THREE.Group();
+scene.add(weightPropGroup);
+
+function buildDigitalScale(xPos, accentHex) {
+  const sg = new THREE.Group();
+  sg.position.set(xPos, 0, 0);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.06, 0.62), makeToonMat(PALETTE.darkSkin));
+  base.position.y = 0.03; // bottom 0.00, top 0.06
+  sg.add(base);
+
+  // Unit-height springs scaled dynamically to fit EXACTLY between base top (0.06) and plate bottom
+  const springGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.0, 6);
+  const springMat = makeToonMat(PALETTE.steelLight);
+  const springL = new THREE.Mesh(springGeo, springMat);
+  springL.position.set(-0.34, 0.10, 0);
+  const springR = new THREE.Mesh(springGeo, springMat);
+  springR.position.set(0.34, 0.10, 0);
+  sg.add(springL, springR);
+
+  const plateGroup = new THREE.Group();
+  const plateMat = makeToonMat(PALETTE.chrome);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.06, 0.56), plateMat);
+  const ledStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.92, 0.038, 0.05),
+    new THREE.MeshBasicMaterial({ color: accentHex }),
   );
-  bore.rotation.x = -Math.PI * 0.5;
-  bore.position.y = 0.435;
+  ledStrip.position.set(0, 0, 0.285);
+  plateGroup.add(plate, ledStrip);
+  plateGroup.position.y = 0.19; // bottom 0.16, top 0.22
+  sg.add(plateGroup);
 
-  hGroup.add(tube, topRing, bore);
-  hGroup.position.set(-1.20 + i * 0.30, 0.90, (i % 2 === 0 ? 0.28 : -0.18));
-  hGroup.rotation.z = -0.18;
-  rigTorso.add(hGroup);
-  guardHairs.push({ group: hGroup, mat: hMat, bore });
+  const setPlateHeight = (py) => {
+    const clampedPy = Math.max(0.11, py); // plate bottom >= 0.08 (> base top 0.06)
+    plateGroup.position.y = clampedPy;
+    const plateBottom = clampedPy - 0.03;
+    const gap = Math.max(0.02, plateBottom - 0.06);
+    springL.scale.y = gap;
+    springR.scale.y = gap;
+    springL.position.y = 0.06 + gap * 0.5;
+    springR.position.y = 0.06 + gap * 0.5;
+  };
+  setPlateHeight(0.19);
+
+  weightPropGroup.add(sg);
+  return { sg, plateGroup, setPlateHeight };
 }
 
-// 3D Cold-Deflect Arrows (above guard hairs) & Heat-Trap Arrows (inside core)
-function buildPixelArrow(colorHex) {
-  const ag = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
-  const stem = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.24, 0.07), mat);
-  const head = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.16, 4), mat);
-  head.position.y = 0.18;
-  head.rotation.y = Math.PI * 0.25;
-  ag.add(stem, head);
-  return ag;
-}
+const reScale = buildDigitalScale(-0.76, PALETTE.coral);
+const cbScale = buildDigitalScale(0.76, PALETTE.cyan);
 
-const coldDeflectArrows = [];
-for (let i = 0; i < 3; i++) {
-  const arr = buildPixelArrow(PALETTE.cyan);
-  arr.position.set(-0.75 + i * 0.75, 1.56, 0.35);
-  rigTorso.add(arr);
-  coldDeflectArrows.push(arr);
-}
-
-const heatTrapArrows = [];
-for (let i = 0; i < 3; i++) {
-  const arr = buildPixelArrow(PALETTE.amberBright);
-  arr.rotation.z = Math.PI; // points downward back into core
-  arr.position.set(-0.75 + i * 0.75, -0.82, 0.75);
-  rigTorso.add(arr);
-  heatTrapArrows.push(arr);
-}
-
-const anchorFurLayer = new THREE.Object3D();
-anchorFurLayer.position.set(-0.35, 0.72, 0.42);
-rigTorso.add(anchorFurLayer);
-
-const anchorBlubberLayer = new THREE.Object3D();
-anchorBlubberLayer.position.set(0.35, -0.40, 0.68);
-rigTorso.add(anchorBlubberLayer);
-
-// ============================================================================
-// RIG D: Detailed Snowshoe Paw Underside + Ice Ridges (7.5s-9.5s)
-// ============================================================================
-const rigPaw = new THREE.Group();
-scene.add(rigPaw);
-
-// Fractured Sea-Ice Floor + Jagged Ice Ridges (with stipple ice texture)
-const pawIceFloor = new THREE.Mesh(
-  new THREE.BoxGeometry(3.8, 0.36, 2.8),
-  makeToonMat(PALETTE.iceWall, { map: texStippleIce }),
+// Floating 3D 15L Fuel Tank Icon cleanly above CB350 mirrors
+const tank15Icon = new THREE.Group();
+const tank15Body = new THREE.Mesh(
+  new THREE.BoxGeometry(0.28, 0.30, 0.18),
+  makeToonMat(PALETTE.amber, { map: texHalftoneFuel, emissive: new THREE.Color(PALETTE.amber), emissiveIntensity: 0.28 }),
 );
-pawIceFloor.position.set(0, -1.00, 0);
-rigPaw.add(pawIceFloor);
-
-for (let i = 0; i < 5; i++) {
-  const ridge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, 0.11, 2.2),
-    makeToonMat(PALETTE.iceCyan, { map: texStippleIce }),
-  );
-  ridge.position.set(-1.05 + i * 0.52, -0.77, 0);
-  rigPaw.add(ridge);
-}
-
-const pawAssembly = new THREE.Group();
-pawAssembly.position.set(0.10, 0.52, 0.0);
-pawAssembly.rotation.set(0.28, -0.25, 0.0);
-rigPaw.add(pawAssembly);
-
-// Broad furry snowshoe paw base + wrist fur cuff
-const pawBase = new THREE.Mesh(
-  new THREE.CylinderGeometry(1.18, 1.28, 0.44, 10),
-  makeToonMat(PALETTE.bearCream),
+const tank15Nozzle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, 0.08), makeToonMat(PALETTE.cyan));
+tank15Nozzle.position.set(0.08, 0.19, 0);
+const tank15Ring = new THREE.Mesh(
+  new THREE.TorusGeometry(0.25, 0.025, 6, 10),
+  new THREE.MeshBasicMaterial({ color: PALETTE.cyan }),
 );
-pawAssembly.add(pawBase);
+tank15Icon.add(tank15Body, tank15Nozzle, tank15Ring);
+tank15Icon.position.set(0.76, 1.28, 0.02);
+weightPropGroup.add(tank15Icon);
 
-const wristCuff = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.85, 1.05, 0.34, 8),
-  makeToonMat(PALETTE.bearShadow),
-);
-wristCuff.position.set(0.38, 0.30, 0);
-pawAssembly.add(wristCuff);
+// --- ROUND 3: 3D Floating Highway Fuel Bars + Speed Streaks (4.50s - 6.25s) ---
+const mileagePropGroup = new THREE.Group();
+scene.add(mileagePropGroup);
 
-// Inter-digital fur tufts + Heel Pad + 4 Digital Toe Pads
-const padMat = makeToonMat(PALETTE.darkSkin);
-const heelPad = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.62, 0.12, 8), padMat);
-heelPad.position.set(0.15, -0.26, 0.05);
-pawAssembly.add(heelPad);
-
-const toePadOffsets = [
-  [-0.78, -0.26, -0.45],
-  [-0.94, -0.26, -0.15],
-  [-0.94, -0.26, 0.18],
-  [-0.76, -0.26, 0.48],
-];
-for (const [tx, ty, tz] of toePadOffsets) {
-  const toeFlesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.28, 8), makeToonMat(PALETTE.bearWhite));
-  toeFlesh.position.set(tx, -0.12, tz);
-  pawAssembly.add(toeFlesh);
-
-  const tPad = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.12, 8), padMat);
-  tPad.position.set(tx, ty, tz);
-  pawAssembly.add(tPad);
-}
-
-// Micro Friction Bumps (Papillae) across heel & toe pads
-const papillaMat = makeToonMat(PALETTE.amber, {
-  emissive: new THREE.Color(PALETTE.amber),
-  emissiveIntensity: 0.38,
-});
-const papillaGeo = new THREE.BoxGeometry(0.08, 0.08, 0.08);
-const papillae = [];
-for (let ix = -2; ix <= 2; ix++) {
-  for (let iz = -2; iz <= 2; iz++) {
-    if (ix * ix + iz * iz > 5) continue;
-    const bump = new THREE.Mesh(papillaGeo, papillaMat);
-    bump.position.set(0.15 + ix * 0.17, -0.34, 0.05 + iz * 0.17);
-    pawAssembly.add(bump);
-    papillae.push(bump);
+function buildFuelGaugeGroup(fillHex) {
+  const fg = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.08), makeToonMat(PALETTE.obsidian));
+  fg.add(frame);
+  const segs = [];
+  for (let i = 0; i < 5; i++) {
+    const seg = new THREE.Mesh(
+      new THREE.BoxGeometry(0.105, 0.085, 0.095),
+      new THREE.MeshBasicMaterial({ color: fillHex }),
+    );
+    seg.position.set(-0.24 + i * 0.12, 0, 0.01);
+    fg.add(seg);
+    segs.push(seg);
   }
+  mileagePropGroup.add(fg);
+  return { fg, segs };
 }
 
-// 4 Heavy Curved Claws
-const clawShape = new THREE.Shape();
-clawShape.moveTo(0, 0);
-clawShape.lineTo(-0.44, -0.05);
-clawShape.lineTo(-0.58, -0.38);
-clawShape.lineTo(-0.34, -0.27);
-clawShape.lineTo(-0.08, -0.12);
-clawShape.closePath();
+const reFuelGauge = buildFuelGaugeGroup(PALETTE.coral);
+const cbFuelGauge = buildFuelGaugeGroup(PALETTE.cyan);
 
-const clawGeo = new THREE.ExtrudeGeometry(clawShape, { depth: 0.11, bevelEnabled: false });
-const clawMat = makeToonMat(PALETTE.steelLight, {
-  emissive: new THREE.Color(PALETTE.cyan),
-  emissiveIntensity: 0.15,
-});
-const claws = [];
-const gripSparks = [];
-for (const [tx, , tz] of toePadOffsets) {
-  const clawPivot = new THREE.Group();
-  clawPivot.position.set(tx - 0.16, -0.15, tz - 0.055);
-  const clawMesh = new THREE.Mesh(clawGeo, clawMat);
-  clawPivot.add(clawMesh);
-  pawAssembly.add(clawPivot);
-  claws.push(clawPivot);
-
-  const spark = new THREE.Mesh(
-    new THREE.BoxGeometry(0.10, 0.10, 0.10),
+const speedStreaks = [];
+for (let i = 0; i < 5; i++) {
+  const streak = new THREE.Mesh(
+    new THREE.BoxGeometry(0.45, 0.03, 0.03),
     new THREE.MeshBasicMaterial({ color: PALETTE.cyan }),
   );
-  spark.position.set(tx - 0.62, -0.62, tz);
-  rigPaw.add(spark);
-  gripSparks.push(spark);
+  mileagePropGroup.add(streak);
+  speedStreaks.push(streak);
 }
 
-const anchorPawPads = new THREE.Object3D();
-anchorPawPads.position.set(0.15, -0.35, 0.25);
-pawAssembly.add(anchorPawPads);
+// --- ROUND 4: Tech Power-Up Cubes + Ground Retro Halo (zero tank clipping!) ---
+const techPropGroup = new THREE.Group();
+scene.add(techPropGroup);
 
-const anchorClaws = new THREE.Object3D();
-anchorClaws.position.set(-1.12, -0.32, 0.18);
-pawAssembly.add(anchorClaws);
+const retroHalo = new THREE.Mesh(
+  new THREE.TorusGeometry(0.66, 0.032, 6, 14),
+  new THREE.MeshBasicMaterial({ color: PALETTE.amberBright }),
+);
+retroHalo.rotation.x = Math.PI * 0.5;
+retroHalo.position.set(-0.76, 0.025, 0);
+techPropGroup.add(retroHalo);
+
+const retroCrest = new THREE.Mesh(
+  new THREE.TorusGeometry(0.16, 0.028, 6, 10),
+  makeToonMat(PALETTE.amberBright, { emissive: new THREE.Color(PALETTE.amber), emissiveIntensity: 0.35 }),
+);
+retroCrest.position.set(-0.76, 1.18, 0.02);
+techPropGroup.add(retroCrest);
+
+const techCubes = [];
+const techColors = [PALETTE.cyan, PALETTE.amberBright, 0x72dcfa, PALETTE.coral];
+const techTargets = [
+  [0.36, 1.18, 0.06], // Traction Control
+  [0.72, 1.32, -0.02], // Slipper Clutch
+  [1.08, 1.18, 0.06], // Bluetooth
+  [0.26, 0.42, 0.32], // 310mm Front Disc highlight (faces camera cleanly, clears wheel)
+];
+for (let i = 0; i < 4; i++) {
+  const cubeGroup = new THREE.Group();
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, 0.18, 0.18),
+    makeToonMat(techColors[i], { emissive: new THREE.Color(techColors[i]), emissiveIntensity: 0.35 }),
+  );
+  const rim = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 0.04, 0.22),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  );
+  cubeGroup.add(box, rim);
+  techPropGroup.add(cubeGroup);
+  techCubes.push({ group: cubeGroup, target: techTargets[i] });
+}
+
+// --- FINAL ROUND: Pixel Gold Coin Stacks + Split-Screen Select Cursor (8.00s - 10.00s) ---
+const pricePropGroup = new THREE.Group();
+scene.add(pricePropGroup);
+
+const coinGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.052, 10);
+const coinMatA = makeToonMat(PALETTE.amberBright, {
+  emissive: new THREE.Color(PALETTE.amber),
+  emissiveIntensity: 0.22,
+});
+const coinMatB = makeToonMat(PALETTE.amber, {
+  emissive: new THREE.Color(PALETTE.coral),
+  emissiveIntensity: 0.1,
+});
+const reCoins = [];
+const cbCoins = [];
+for (let i = 0; i < 7; i++) {
+  const c = new THREE.Mesh(coinGeo, i % 2 === 0 ? coinMatA : coinMatB);
+  c.position.set(-0.24, 0.03 + i * 0.058, 0.56);
+  pricePropGroup.add(c);
+  reCoins.push(c);
+}
+for (let i = 0; i < 9; i++) {
+  const c = new THREE.Mesh(coinGeo, i % 2 === 0 ? coinMatA : coinMatB);
+  c.position.set(0.24, 0.03 + i * 0.058, 0.56);
+  pricePropGroup.add(c);
+  cbCoins.push(c);
+}
+
+const splitDivider = new THREE.Mesh(
+  new THREE.BoxGeometry(0.038, 1.85, 0.038),
+  new THREE.MeshBasicMaterial({ color: PALETTE.cyan }),
+);
+splitDivider.position.set(0, 0.90, 0.35);
+pricePropGroup.add(splitDivider);
+
+const selectCursor = new THREE.Mesh(
+  new THREE.ConeGeometry(0.14, 0.22, 4),
+  new THREE.MeshBasicMaterial({ color: PALETTE.amberBright }),
+);
+selectCursor.rotation.z = Math.PI;
+selectCursor.rotation.y = Math.PI * 0.25;
+selectCursor.position.set(-0.76, 1.18, 0.1);
+pricePropGroup.add(selectCursor);
+
+// --- 3D Pixel Star Burst (pops over round winner when scoreboard star lights up) ---
+const starBurstGroup = new THREE.Group();
+const starBarMat = new THREE.MeshBasicMaterial({ color: PALETTE.amberBright });
+const starCoreA = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), starBarMat);
+const starCoreB = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), starBarMat);
+starCoreB.rotation.z = Math.PI * 0.25;
+starCoreB.rotation.x = Math.PI * 0.25;
+starBurstGroup.add(starCoreA, starCoreB);
+starBurstGroup.visible = false;
+scene.add(starBurstGroup);
 
 // ============================================================================
-// Shared Instanced Particles: Arctic Blizzard Snowflakes & Warm Glow
+// 3D Projection Anchors for Leader-Line Callouts
 // ============================================================================
-const PARTICLE_COUNT = 56;
+const anchorReBike = new THREE.Object3D();
+anchorReBike.position.set(-0.76, 0.52, 0.12);
+scene.add(anchorReBike);
+
+const anchorCbPower = new THREE.Object3D();
+anchorCbPower.position.set(0.86, 1.16, 0.04);
+scene.add(anchorCbPower);
+
+const anchorCbScale = new THREE.Object3D();
+anchorCbScale.position.set(0.76, 0.68, 0.15);
+scene.add(anchorCbScale);
+
+const anchorCbMileage = new THREE.Object3D();
+anchorCbMileage.position.set(0.42, 1.02, 0.55);
+scene.add(anchorCbMileage);
+
+const anchorCbTech = new THREE.Object3D();
+anchorCbTech.position.set(0.26, 0.42, 0.32);
+scene.add(anchorCbTech);
+
+const anchorReCoins = new THREE.Object3D();
+anchorReCoins.position.set(-0.24, 0.40, 0.56);
+scene.add(anchorReCoins);
+
+const anchorSelectSplit = new THREE.Object3D();
+anchorSelectSplit.position.set(0.0, 0.90, 0.35);
+scene.add(anchorSelectSplit);
+
+const ANCHOR_MAP = {
+  reBike: anchorReBike,
+  cbPower: anchorCbPower,
+  cbScale: anchorCbScale,
+  cbMileage: anchorCbMileage,
+  cbTech: anchorCbTech,
+  reCoins: anchorReCoins,
+  selectSplit: anchorSelectSplit,
+};
+
+// ============================================================================
+// Shared Instanced Particles (Arcade Sparks, Exhaust Flashes, Power Sparkles)
+// ============================================================================
+const PARTICLE_COUNT = 48;
 const particleMesh = new THREE.InstancedMesh(
-  new THREE.BoxGeometry(0.08, 0.055, 0.055),
+  new THREE.BoxGeometry(0.065, 0.065, 0.065),
   new THREE.MeshBasicMaterial({ color: 0xffffff }),
   PARTICLE_COUNT,
 );
@@ -1365,233 +1515,276 @@ scene.add(particleMesh);
 
 const particleSeeds = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
   phase: i / PARTICLE_COUNT,
-  xOff: (((i * 31) % 100) / 100 - 0.5) * 5.0,
-  yOff: (((i * 59) % 100) / 100) * 3.0 - 0.5,
-  zOff: (((i * 73) % 100) / 100 - 0.5) * 3.2,
-  speed: 0.42 + ((i * 17) % 9) * 0.035,
+  xOff: (((i * 31) % 100) / 100 - 0.5) * 3.6,
+  yOff: (((i * 59) % 100) / 100) * 2.2 + 0.1,
+  zOff: (((i * 73) % 100) / 100 - 0.5) * 2.2,
+  speed: 0.45 + ((i * 17) % 9) * 0.04,
 }));
 
 const dummyObj = new THREE.Object3D();
 const tmpColor = new THREE.Color();
 const colCyan = new THREE.Color(PALETTE.cyan);
-const colSnow = new THREE.Color(PALETTE.bearWhite);
 const colAmber = new THREE.Color(PALETTE.amberBright);
 const colCoral = new THREE.Color(PALETTE.coral);
+const colWhite = new THREE.Color(0xffffff);
 
 // ============================================================================
-// Deterministic 120 BPM Camera & Storyboard Engine
+// Deterministic 120 BPM Storyboard Cues & Camera Rig
 // ============================================================================
-const ANCHOR_MAP = {
-  walkBear: anchorWalkBear,
-  denMoms: anchorDenMoms,
-  furLayer: anchorFurLayer,
-  blubberLayer: anchorBlubberLayer,
-  pawPads: anchorPawPads,
-  claws: anchorClaws,
-};
-
 const DEFAULT_VOICEOVER_CUES = [
   {
     start: 0.0,
-    end: 2.0,
-    lines: ["\"Polar bears don't", "actually hibernate.\""],
+    end: 1.5,
+    lines: ["\"Classic 350 vs. Honda CB350—", "who actually wins on paper?\""],
   },
   {
-    start: 2.0,
+    start: 1.5,
+    end: 3.0,
+    lines: ["\"R1 Engine: Honda edges ahead—", "21 bhp, 30 Nm & low-end pull.\""],
+  },
+  {
+    start: 3.0,
     end: 4.5,
-    lines: ["\"Only pregnant females den in snow—", "the rest hunt on ice.\""],
+    lines: ["\"R2 Weight: Classic is 195 kg;", "CB350 is lighter + 15L tank.\""],
   },
   {
     start: 4.5,
-    end: 7.5,
-    lines: ["\"Two-layer fur and 4\" blubber", "lock in body heat.\""],
+    end: 6.25,
+    lines: ["\"R3 Mileage: Honda stretches", "every liter to 40-44 km/l.\""],
   },
   {
-    start: 7.5,
+    start: 6.25,
+    end: 8.0,
+    lines: ["\"R4 Tech: Classic stays retro;", "Honda packs TC, slipper & BT.\""],
+  },
+  {
+    start: 8.0,
     end: 10.0,
-    lines: ["\"And snowshoe paws", "grip the freeze.\""],
+    lines: ["\"RE starts cheaper at ₹1.87L—", "retro charm or modern spec?\""],
   },
 ];
 
 const DEFAULT_POP_CUES = [
-  { start: 0.0, end: 2.0, chips: [{ text: "NO HIBERNATION", cls: "is-coral" }] },
+  { start: 0.0, end: 0.5, chips: [{ text: "CLASSIC 350 vs CB350", cls: "is-cyan" }] },
   {
-    start: 2.0,
-    end: 3.25,
+    start: 0.5,
+    end: 1.5,
     chips: [
-      { text: "DENS: MOMS ONLY", cls: "" },
-      { text: "WARM SNOW DRIFT", cls: "is-black" },
+      { text: "350CC BATTLE", cls: "" },
+      { text: "FIGHT!", cls: "is-coral" },
     ],
   },
   {
-    start: 3.25,
+    start: 1.5,
+    end: 3.0,
+    chips: [
+      { text: "RE: 20.2 BHP / 27 Nm", cls: "is-black" },
+      { text: "CB: 21 BHP / 30 Nm", cls: "is-cyan" },
+      { text: "+LOW-END PULL", cls: "" },
+    ],
+  },
+  {
+    start: 3.0,
     end: 4.5,
     chips: [
-      { text: "ICE: ACTIVE", cls: "is-cyan" },
-      { text: "HUNTING YEAR-ROUND", cls: "is-black" },
+      { text: "RE: 195 KG · 805MM", cls: "is-coral" },
+      { text: "CB: 181-186 KG · 15L", cls: "is-cyan" },
     ],
   },
   {
     start: 4.5,
-    end: 6.0,
+    end: 6.25,
     chips: [
-      { text: "2-LAYER FUR", cls: "is-cyan" },
-      { text: "HOLLOW HAIRS + AIR", cls: "is-black" },
+      { text: "RE: 33-37 KM/L", cls: "is-coral" },
+      { text: "CB350: 40-44 KM/L", cls: "is-cyan" },
     ],
   },
   {
-    start: 6.0,
-    end: 7.5,
+    start: 6.25,
+    end: 7.125,
     chips: [
-      { text: "4\" BLUBBER", cls: "" },
-      { text: "10 CM HEAT LOCK", cls: "is-coral" },
+      { text: "RE: DUAL ABS + LED", cls: "" },
+      { text: "CB: TRACTION + SLIPPER", cls: "is-cyan" },
     ],
   },
   {
-    start: 7.5,
-    end: 9.5,
+    start: 7.125,
+    end: 8.0,
     chips: [
-      { text: "GRIP PADS", cls: "" },
-      { text: "BUILT FOR ICE", cls: "is-cyan" },
+      { text: "PURE RETRO FRAME", cls: "is-black" },
+      { text: "BLUETOOTH + 310MM DISC", cls: "is-cyan" },
     ],
   },
   {
-    start: 9.5,
+    start: 8.0,
+    end: 9.0,
+    chips: [
+      { text: "RE: ₹1.87L–2.24L", cls: "" },
+      { text: "CB: ₹1.95L–2.00L", cls: "is-black" },
+    ],
+  },
+  {
+    start: 9.0,
     end: 10.0,
-    chips: [{ text: "BUILT FOR ICE", cls: "is-cyan" }],
+    chips: [
+      { text: "SELECT YOUR BIKE", cls: "is-cyan" },
+      { text: "COMMENT BELOW!", cls: "is-coral" },
+    ],
   },
 ];
 
 const DEFAULT_CALLOUT_CUES = [
   {
     start: 0.25,
-    end: 2.0,
-    title: "ACTIVE METABOLISM",
-    sub: "STRIDING ACROSS SEA ICE",
-    boxX: 430,
-    boxY: 1360,
+    end: 1.5,
+    title: "CLASSIC 350 (LEFT)",
+    sub: "VS HONDA CB350 (RIGHT)",
+    boxX: 470,
+    boxY: 1345,
+    accent: "accent-amber",
+    anchorKey: "reBike",
+  },
+  {
+    start: 1.5,
+    end: 3.0,
+    title: "21 BHP / 30 Nm",
+    sub: "+LOW-END PULL SURGE",
+    boxX: 470,
+    boxY: 1345,
     accent: "accent-cyan",
-    anchorKey: "walkBear",
+    anchorKey: "cbPower",
   },
   {
-    start: 2.0,
-    end: 3.25,
-    title: "SLICED SNOW DRIFT",
-    sub: "MOTHER + CUBS WARM INSIDE",
-    boxX: 430,
-    boxY: 1350,
-    accent: "accent-coral",
-    anchorKey: "denMoms",
-  },
-  {
-    start: 3.25,
+    start: 3.0,
     end: 4.5,
-    title: "ACTIVE ON SEA ICE",
-    sub: "NO WINTER SLEEP MODE",
-    boxX: 430,
-    boxY: 1360,
+    title: "181-186 KG · 800MM",
+    sub: "LIGHTER + 15L TANK",
+    boxX: 470,
+    boxY: 1345,
     accent: "accent-cyan",
-    anchorKey: "walkBear",
+    anchorKey: "cbScale",
   },
   {
     start: 4.5,
-    end: 6.0,
-    title: "HOLLOW GUARD HAIRS",
-    sub: "TRAPS INSULATING AIR",
-    boxX: 410,
-    boxY: 610,
+    end: 6.25,
+    title: "40-44 KM/L CRUISER",
+    sub: "STRETCHES EVERY LITER",
+    boxX: 470,
+    boxY: 1345,
     accent: "accent-cyan",
-    anchorKey: "furLayer",
+    anchorKey: "cbMileage",
   },
   {
-    start: 6.0,
-    end: 7.5,
-    title: "10 CM BLUBBER WALL",
-    sub: "PULSES WARM TO LOCK HEAT",
-    boxX: 430,
-    boxY: 1350,
-    accent: "accent-amber",
-    anchorKey: "blubberLayer",
-  },
-  {
-    start: 7.5,
-    end: 8.5,
-    title: "FRICTION PAPILLAE",
-    sub: "MICRO BUMPS GRIP ICE",
-    boxX: 420,
-    boxY: 610,
-    accent: "accent-amber",
-    anchorKey: "pawPads",
-  },
-  {
-    start: 8.5,
-    end: 9.5,
-    title: "CURVED ICE CLAWS",
-    sub: "LOCKS INTO SEA ICE",
-    boxX: 420,
-    boxY: 1350,
+    start: 6.25,
+    end: 8.0,
+    title: "TC + SLIPPER + BT",
+    sub: "310MM FRONT DISC",
+    boxX: 470,
+    boxY: 1345,
     accent: "accent-cyan",
-    anchorKey: "claws",
+    anchorKey: "cbTech",
+  },
+  {
+    start: 8.0,
+    end: 9.0,
+    title: "STARTS AT ₹1.87L",
+    sub: "LOWER ENTRY PRICE",
+    boxX: 470,
+    boxY: 1345,
+    accent: "accent-amber",
+    anchorKey: "reCoins",
+  },
+  {
+    start: 9.0,
+    end: 10.0,
+    title: "RETRO VS MODERN",
+    sub: "SELECT YOUR BIKE!",
+    boxX: 470,
+    boxY: 1345,
+    accent: "accent-coral",
+    anchorKey: "selectSplit",
   },
 ];
 
-let activeProjectId = "polar-bear-survival";
-let activeProjectName = "Polar Bear Survival";
-let activeTopicBanner = "POLAR BEAR SURVIVAL";
+let activeProjectId = "ostrich-egg";
+let activeProjectName = "I Stood On An Egg?!";
+let activeTopicBanner = "I STOOD ON AN EGG?!";
+let activeSceneId = "ostrich-egg";
 let VOICEOVER_CUES = structuredClone(DEFAULT_VOICEOVER_CUES);
 let POP_CUES = structuredClone(DEFAULT_POP_CUES);
 let CALLOUT_CUES = structuredClone(DEFAULT_CALLOUT_CUES);
 
+const polarBearScene = createPolarBearScene({
+  toonGradientMap,
+  textures: { texDitherMetal, texHalftoneFuel, texStippleAsphalt },
+  audio: { playTone, playNoise, STEP_SEC },
+});
+scene.add(polarBearScene.root);
+
+const ostrichEggScene = createOstrichEggScene({
+  toonGradientMap,
+  textures: { texDitherMetal, texHalftoneFuel, texStippleAsphalt },
+  audio: { playTone, playNoise, STEP_SEC },
+});
+scene.add(ostrichEggScene.root);
+
+// Move all bike-compare scene children into bikeRoot so switching .pdpv projects swaps 3D worlds cleanly
+for (const child of [...scene.children]) {
+  if (child !== bikeRoot && child !== polarBearScene.root && child !== ostrichEggScene.root && !child.isLight) {
+    bikeRoot.add(child);
+  }
+}
+
+function getScoreboardState(t) {
+  let reStars = 0;
+  let cbStars = 0;
+  if (t >= 2.5) cbStars = 1;
+  if (t >= 4.25) cbStars = 2;
+  if (t >= 6.0) cbStars = 3;
+  if (t >= 7.75) cbStars = 4;
+  if (t >= 8.75) reStars = 1;
+  return { reStars, cbStars };
+}
+
 function getCameraPose(t) {
-  // Centered framing with generous safe margins (never zoomed too close)
-  if (t < 2.0) {
-    return { pos: [5.4, 3.2, 7.6], target: [0.05, 0.35, 0], fov: 26 };
+  // Centered symmetrically inside Instagram Reels 996x1400 safe zone (x=0 -> 510px)
+  if (t < 1.5) {
+    return { pos: [0.12, 2.35, 13.8], target: [0.12, 0.55, 0.0], fov: 26 };
   }
-  if (t < 3.25) {
-    return { pos: [0.35, 0.45, 7.8], target: [0.1, -0.35, -0.1], fov: 26 };
-  }
-  if (t < 4.5) {
-    const whip = THREE.MathUtils.clamp((t - 3.25) / 0.22, 0, 1);
-    const e = 1 - Math.pow(1 - whip, 3);
+  if (t < 3.0) {
+    const ease = THREE.MathUtils.clamp((t - 1.5) / 0.25, 0, 1);
+    const e = 1 - Math.pow(1 - ease, 3);
     return {
       pos: [
-        THREE.MathUtils.lerp(0.35, 5.1, e),
-        THREE.MathUtils.lerp(0.45, 3.0, e),
-        THREE.MathUtils.lerp(7.8, 7.2, e),
+        THREE.MathUtils.lerp(0.12, 0.55, e),
+        THREE.MathUtils.lerp(2.35, 2.15, e),
+        THREE.MathUtils.lerp(13.8, 13.4, e),
       ],
-      target: [0.05, 0.35, 0],
+      target: [0.12, THREE.MathUtils.lerp(0.55, 0.62, e), 0.0],
       fov: 26,
     };
   }
-  if (t < 7.5) {
-    // Pulled back so full cross-section + ruler + hollow hairs sit cleanly centered
-    const zoomToBlubber = t >= 6.0 ? THREE.MathUtils.clamp((t - 6.0) / 0.25, 0, 1) : 0;
-    const e = 1 - Math.pow(1 - zoomToBlubber, 3);
+  if (t < 4.5) {
+    return { pos: [0.12, 2.25, 13.6], target: [0.12, 0.56, 0.0], fov: 26 };
+  }
+  if (t < 6.25) {
+    // Side-scrolling 3/4 highway race camera
+    const whip = THREE.MathUtils.clamp((t - 4.5) / 0.25, 0, 1);
+    const e = 1 - Math.pow(1 - whip, 3);
     return {
-      pos: [1.0, THREE.MathUtils.lerp(0.45, 0.1, e), 7.3],
-      target: [0.12, THREE.MathUtils.lerp(0.05, -0.18, e), 0.0],
-      fov: 25,
+      pos: [
+        THREE.MathUtils.lerp(0.12, 1.45, e),
+        THREE.MathUtils.lerp(2.25, 2.38, e),
+        THREE.MathUtils.lerp(13.6, 13.4, e),
+      ],
+      target: [0.12, 0.50, 0.0],
+      fov: 26,
     };
   }
-  if (t < 9.5) {
-    // Pulled back so entire snowshoe paw, claws, and ice ridges stay centered
-    return { pos: [1.55, -0.55, 6.45], target: [0.05, -0.25, 0.0], fov: 25 };
+  if (t < 8.0) {
+    return { pos: [-0.2, 2.2, 13.5], target: [0.12, 0.58, 0.0], fov: 26 };
   }
-  const pull = THREE.MathUtils.clamp((t - 9.5) / 0.35, 0, 1);
-  const e = 1 - Math.pow(1 - pull, 3);
-  return {
-    pos: [
-      THREE.MathUtils.lerp(1.55, 5.4, e),
-      THREE.MathUtils.lerp(-0.55, 3.2, e),
-      THREE.MathUtils.lerp(6.45, 7.6, e),
-    ],
-    target: [
-      THREE.MathUtils.lerp(0.05, 0.05, e),
-      THREE.MathUtils.lerp(-0.25, 0.35, e),
-      0,
-    ],
-    fov: 26,
-  };
+  return { pos: [0.12, 2.32, 13.8], target: [0.12, 0.55, 0.0], fov: 26 };
 }
 
 // ============================================================================
@@ -1600,6 +1793,19 @@ function getCameraPose(t) {
 const projVec = new THREE.Vector3();
 let lastStepIdx = -1;
 
+function renderStarString(containerEl, earned, total = 4) {
+  if (containerEl.dataset.earned === String(earned)) return;
+  containerEl.dataset.earned = String(earned);
+  const nodes = [];
+  for (let i = 0; i < total; i++) {
+    const span = document.createElement("span");
+    span.className = i < earned ? "star-on" : "star-off";
+    span.textContent = i < earned ? "★" : "☆";
+    nodes.push(span);
+  }
+  containerEl.replaceChildren(...nodes);
+}
+
 function updateSceneAtTime(t, triggerAudio = false) {
   const clampedT = ((t % DURATION) + DURATION) % DURATION;
   const beatIdx0 = Math.floor(clampedT / BEAT_SEC);
@@ -1607,173 +1813,360 @@ function updateSceneAtTime(t, triggerAudio = false) {
   const beatFrac = clampedT / BEAT_SEC - beatIdx0;
   const beatPulse = beatFrac < 0.24 ? 1 - beatFrac / 0.24 : 0;
 
-  const stepIdx0 = Math.floor(clampedT / STEP_SEC) % 80;
+  const isPolarBear = activeSceneId === "polar-bear-survival";
+  const isOstrichEgg = activeSceneId === "ostrich-egg";
+  bikeRoot.visible = !isPolarBear && !isOstrichEgg;
+  polarBearScene.root.visible = isPolarBear;
+  ostrichEggScene.root.visible = isOstrichEgg;
+  bayerPass.uniforms.uBgColor.value.copy(
+    isPolarBear
+      ? polarBearScene.bayerBgColor
+      : isOstrichEgg
+        ? ostrichEggScene.bayerBgColor
+        : new THREE.Color(PALETTE.bgDark),
+  );
+
+  const totalSteps = Math.max(1, Math.round(DURATION / STEP_SEC));
+  const stepIdx0 = Math.floor(clampedT / STEP_SEC) % totalSteps;
   if (triggerAudio && stepIdx0 !== lastStepIdx) {
-    triggerStepAudio(stepIdx0);
+    if (isPolarBear || isOstrichEgg) {
+      if (audioEnabled && !audioUserMuted && audioCtx && audioCtx.state === "running") {
+        (isPolarBear ? polarBearScene : ostrichEggScene).triggerStepAudio(stepIdx0);
+      }
+    } else {
+      triggerStepAudio(stepIdx0);
+    }
   }
   lastStepIdx = stepIdx0;
 
-  // 1. Active Scene Rig Isolation
-  const showDen = clampedT >= 2.0 && clampedT < 3.25;
-  const showTorso = clampedT >= 4.5 && clampedT < 7.5;
-  const showPaw = clampedT >= 7.5 && clampedT < 9.5;
-  const showIce = !showDen && !showTorso && !showPaw;
-
-  rigIce.visible = showIce;
-  rigDen.visible = showDen;
-  rigTorso.visible = showTorso;
-  rigPaw.visible = showPaw;
-  arcticEnv.visible = !showTorso; // full Arctic Circle horizon visible on outdoor & den shots
-
-  // Gentle pixel cloud drift across Arctic sky
-  if (arcticEnv.visible) {
-    for (let i = 0; i < cloudClusters.length; i++) {
-      const c = cloudClusters[i];
-      c.mesh.position.x = c.baseX + Math.sin(clampedT * Math.PI * 0.2 + i) * 0.25;
-    }
+  let polarHud = null;
+  if (isPolarBear) {
+    const qTPolar = Math.floor(clampedT * 20) / 20;
+    polarHud = polarBearScene.updateAtTime(clampedT, beatPulse, qTPolar);
+  } else if (isOstrichEgg) {
+    const qTOstrich = Math.floor(clampedT * 20) / 20;
+    polarHud = ostrichEggScene.updateAtTime(clampedT, beatPulse, qTOstrich);
   }
 
-  // 2. Rig A: Detailed Striding Polar Bear
-  if (showIce) {
-    const qT = Math.floor(clampedT * 20) / 20;
-    const stridePhase = qT * Math.PI * 2;
-    const swing = Math.sin(stridePhase) * 0.40;
-    walkBear.legs[0].rotation.z = swing;
-    walkBear.legs[3].rotation.z = swing;
-    walkBear.legs[1].rotation.z = -swing;
-    walkBear.legs[2].rotation.z = -swing;
-    walkBear.group.position.y = 0.02 + Math.abs(Math.cos(stridePhase)) * 0.035;
-    walkBear.group.position.x = 0.10 + Math.sin(qT * Math.PI * 0.5) * 0.14;
-    walkBear.headGroup.rotation.z = Math.sin(stridePhase * 0.5) * 0.06;
+  // Determine active round
+  const isVs = clampedT < 1.5;
+  const isPower = clampedT >= 1.5 && clampedT < 3.0;
+  const isWeight = clampedT >= 3.0 && clampedT < 4.5;
+  const isMileage = clampedT >= 4.5 && clampedT < 6.25;
+  const isTech = clampedT >= 6.25 && clampedT < 8.0;
+  const isPrice = clampedT >= 8.0;
 
-    // Breath frost puffs exhaled from bear nose
-    for (let i = 0; i < breathPuffs.length; i++) {
-      const bp = (clampedT * 1.1 + i * 0.25) % 1.0;
-      const puff = breathPuffs[i];
-      puff.position.set(
-        walkBear.group.position.x - 1.72 - bp * 0.72,
-        1.02 + bp * 0.34,
-        0.15 + Math.sin(bp * 6 + i) * 0.08,
-      );
-      puff.scale.setScalar((1 - bp * 0.65) * (0.8 + i * 0.12));
-      puff.material.opacity = (1 - bp) * 0.8;
-    }
+  vsPropGroup.visible = isVs;
+  powerPropGroup.visible = isPower;
+  weightPropGroup.visible = isWeight;
+  mileagePropGroup.visible = isMileage;
+  techPropGroup.visible = isTech;
+  pricePropGroup.visible = isPrice;
+
+  // Pixel cloud drift
+  for (let i = 0; i < cloudClusters.length; i++) {
+    const c = cloudClusters[i];
+    c.mesh.position.x = c.baseX + Math.sin(clampedT * Math.PI * 0.2 + i) * 0.28;
   }
 
-  // 3. Rig B: Snow Drift Den Cutaway Warmth
-  if (showDen) {
-    const glow = 0.35 + beatPulse * 0.45;
-    momBear.mainMat.emissiveIntensity = glow;
-    cub1.mainMat.emissiveIntensity = glow + 0.1;
-    cub2.mainMat.emissiveIntensity = glow + 0.1;
-    denWarmMat.opacity = 0.22 + beatPulse * 0.20;
-    warmCoreLight.position.set(0.0, -0.5, -0.1);
-    warmCoreLight.color.setHex(PALETTE.coral);
-    warmCoreLight.intensity = 2.6 + beatPulse * 1.0;
-  } else {
-    warmCoreLight.intensity = 0;
+  // Highway scrolling motion (active during Round 3 Mileage; stationary otherwise)
+  const scrollOffset = isMileage ? ((clampedT - 4.5) * 4.8) % 2.4 : 0;
+  for (const d of roadDashes) {
+    let x = d.baseX - scrollOffset * 1.125;
+    while (x < -9.5) x += 20.25;
+    d.mesh.position.x = x;
+  }
+  for (const k of kerbBlocks) {
+    let x = k.baseX - scrollOffset;
+    while (x < -9.6) x += 20.4;
+    k.mesh.position.x = x;
+  }
+  for (const prop of roadsideProps) {
+    let x = prop.baseX - scrollOffset;
+    while (x < -10.8) x += 21.6;
+    prop.mesh.position.x = x;
   }
 
-  // 4. Rig C: Torso Cross-Section
-  if (showTorso) {
-    const furPhase = clampedT < 6.0;
-    const blubberPhase = clampedT >= 6.0;
+  // Quantized stepped engine/wheel motion (frozen at 9.0s+ SELECT YOUR BIKE screen)
+  const isSelectFreeze = !isPolarBear && !isOstrichEgg && clampedT >= 9.0;
+  const qT = isSelectFreeze ? 9.0 : Math.floor(clampedT * 20) / 20;
 
-    underfurMat.emissive.setHex(PALETTE.cyan);
-    underfurMat.emissiveIntensity = furPhase ? 0.12 + beatPulse * 0.28 : 0.04;
-    for (const h of guardHairs) {
-      h.mat.emissive.setHex(PALETTE.cyan);
-      h.mat.emissiveIntensity = furPhase ? 0.18 + beatPulse * 0.32 : 0.05;
-    }
-    for (let i = 0; i < airPockets.length; i++) {
-      const pulse = furPhase ? 1.0 + 0.35 * Math.sin(clampedT * 10 + i) : 0.85;
-      airPockets[i].scale.setScalar(pulse);
-    }
+  // Default Bike Transforms (VS / Power / Tech / Price)
+  reBike.root.position.set(-0.76, 0.0, 0.0);
+  reBike.root.rotation.set(0, 0.38, 0);
+  cbBike.root.position.set(0.76, 0.0, 0.0);
+  cbBike.root.rotation.set(0, Math.PI - 0.38, 0);
+  reBike.setCameraSide(1);
+  cbBike.setCameraSide(-1); // keeps 310mm disc + megaphone exhaust facing camera
+  reBike.chassis.position.y = 0;
+  cbBike.chassis.position.y = 0;
+  reBike.engineGlowMat.emissiveIntensity = 0;
+  cbBike.engineGlowMat.emissiveIntensity = 0;
+  cbBike.caliperMat.emissiveIntensity = 0;
 
-    for (let i = 0; i < coldDeflectArrows.length; i++) {
-      const arr = coldDeflectArrows[i];
-      arr.visible = furPhase;
-      arr.position.y = 1.56 + Math.abs(Math.sin(clampedT * 5 + i)) * 0.18;
-      arr.scale.setScalar(0.95 + beatPulse * 0.22);
-    }
-    for (let i = 0; i < heatTrapArrows.length; i++) {
-      const arr = heatTrapArrows[i];
-      arr.visible = blubberPhase;
-      arr.position.y = -0.82 - Math.abs(Math.sin(clampedT * 5 + i)) * 0.16;
-      arr.scale.setScalar(0.95 + beatPulse * 0.25);
-    }
+  // 1. INTRO VS. SCREEN (0.00s - 1.50s)
+  if (isVs) {
+    const revVib = Math.sin(qT * 52) * 0.012;
+    reBike.chassis.position.y = Math.abs(revVib);
+    cbBike.chassis.position.y = Math.abs(Math.cos(qT * 56) * 0.012);
+    for (const w of reBike.wheels) w.rotation.z = -qT * 3.5;
+    for (const w of cbBike.wheels) w.rotation.z = -qT * 4.2;
 
-    const warmMix = blubberPhase
-      ? 0.45 + 0.55 * Math.abs(Math.sin((clampedT - 6.0) * Math.PI * 2))
-      : 0;
-    for (const blk of blubberBlocks) {
-      blk.material.color.setHex(PALETTE.amber).lerp(colCoral, warmMix * 0.65);
-      blk.material.emissive.setHex(PALETTE.coral);
-      blk.material.emissiveIntensity = blubberPhase ? 0.2 + warmMix * 0.55 : 0.05;
-    }
-    coreMat.emissiveIntensity = 0.45 + (blubberPhase ? 0.45 : 0.15) + beatPulse * 0.2;
+    const slamScale = clampedT < 0.5 ? 0.5 + (clampedT / 0.5) * 0.5 : 1.0 + beatPulse * 0.18;
+    vsPropGroup.scale.setScalar(slamScale);
+    vsBackingRing.rotation.z = clampedT * 2.5;
+    vsCore.rotation.y = clampedT * 3.2;
+
+    actionPointLight.position.set(0, 1.08, 0.4);
+    actionPointLight.color.setHex(PALETTE.amber);
+    actionPointLight.intensity = 1.6 + beatPulse * 1.4;
   }
 
-  // 5. Rig D: Snowshoe Paw Underside
-  if (showPaw) {
-    const lockAlpha = THREE.MathUtils.clamp((clampedT - 7.5) / 0.8, 0, 1);
-    const pressDown = Math.sin(lockAlpha * Math.PI * 0.5);
-    pawAssembly.position.y = 0.52 - pressDown * 0.24;
+  // 2. ROUND 1: POWER (1.50s - 3.00s)
+  else if (isPower) {
+    const barProgress = THREE.MathUtils.clamp((clampedT - 1.5) / 0.65, 0, 1);
+    const reCount = Math.ceil(barProgress * 8);
+    const cbCount = Math.ceil(THREE.MathUtils.clamp((clampedT - 1.58) / 0.72, 0, 1) * 10);
 
-    const papillaPhase = clampedT < 8.5;
-    papillaMat.emissiveIntensity = papillaPhase ? 0.45 + beatPulse * 0.55 : 0.25;
-    for (let i = 0; i < papillae.length; i++) {
-      papillae[i].scale.setScalar(papillaPhase ? 1.0 + beatPulse * 0.28 : 1.0);
+    for (let i = 0; i < rePowerSegs.length; i++) {
+      rePowerSegs[i].visible = i < reCount;
+    }
+    for (let i = 0; i < cbPowerSegs.length; i++) {
+      cbPowerSegs[i].visible = i < cbCount;
+      cbPowerSegs[i].scale.setScalar(i === cbCount - 1 ? 1.05 + beatPulse * 0.16 : 1.0);
     }
 
-    const clawAngle = pressDown * 0.45;
-    for (const c of claws) {
-      c.rotation.z = clawAngle;
-    }
-    clawMat.emissiveIntensity = clampedT >= 8.5 ? 0.3 + beatPulse * 0.55 : 0.1;
+    pullArrow.visible = clampedT >= 2.12;
+    pullArrow.position.y = 1.18 + Math.abs(Math.sin(clampedT * 9)) * 0.14;
 
-    for (let i = 0; i < gripSparks.length; i++) {
-      const sp = gripSparks[i];
-      sp.visible = clampedT >= 8.25;
-      sp.scale.setScalar(0.75 + beatPulse * 0.85);
-      sp.rotation.z = clampedT * 4 + i;
-    }
+    reBike.engineGlowMat.emissive.setHex(PALETTE.amber);
+    reBike.engineGlowMat.emissiveIntensity = 0.42 + beatPulse * 0.35;
+    cbBike.engineGlowMat.emissive.setHex(PALETTE.cyan);
+    cbBike.engineGlowMat.emissiveIntensity = 0.58 + beatPulse * 0.55;
+    reBike.chassis.position.y = Math.abs(Math.sin(qT * 58)) * 0.015;
+    cbBike.chassis.position.y = Math.abs(Math.cos(qT * 64)) * 0.018;
+
+    actionPointLight.position.set(0.5, 1.1, 0.3);
+    actionPointLight.color.setHex(PALETTE.cyan);
+    actionPointLight.intensity = 2.0 + beatPulse * 1.2;
   }
 
-  // 6. Instanced Particles (Snowfall / Blizzard Streaks / Den Warmth)
-  for (let i = 0; i < PARTICLE_COUNT; i++) {
-    const s = particleSeeds[i];
-    const p = (s.phase + clampedT * s.speed) % 1.0;
+  // 3. ROUND 2: WEIGHT (3.00s - 4.50s)
+  else if (isWeight) {
+    // Classic 350 slams down at 3.00s (heavy compression, tires flush on plate top)
+    const reDropAlpha = THREE.MathUtils.clamp((clampedT - 3.0) / 0.18, 0, 1);
+    const reBounce = clampedT >= 3.18 ? Math.sin((clampedT - 3.18) * 14) * Math.exp(-(clampedT - 3.18) * 6) * 0.025 : 0;
+    const rePlateY = 0.19 - reDropAlpha * 0.075 + reBounce;
+    reScale.setPlateHeight(rePlateY);
+    const rePlateTop = reScale.plateGroup.position.y + 0.03;
+    const reBikeY = reDropAlpha < 1 ? THREE.MathUtils.lerp(0.88, rePlateTop, reDropAlpha * reDropAlpha) : rePlateTop;
+    reBike.root.position.set(-0.76, reBikeY, 0.0);
 
-    if (showDen && i % 2 === 0) {
-      const ang = p * Math.PI * 2 + i;
-      const rad = 0.45 + (i % 5) * 0.22;
-      dummyObj.position.set(
-        Math.cos(ang) * rad,
-        -0.85 + p * 1.15,
-        Math.sin(ang) * 0.35 - 0.2,
-      );
-      dummyObj.scale.setScalar(0.85 + beatPulse * 0.35);
-      tmpColor.copy(colCoral).lerp(colAmber, p);
-    } else if (showTorso && clampedT >= 6.0 && i % 2 === 0) {
-      const bounceY = -0.95 + Math.abs(Math.sin(p * Math.PI)) * 0.65;
-      dummyObj.position.set(s.xOff * 0.5, bounceY, 0.72);
-      dummyObj.scale.setScalar(0.95 + beatPulse * 0.3);
-      tmpColor.copy(colCoral).lerp(colAmber, 0.4);
+    // CB350 lands lighter at 3.35s (gentle elastic bounce, springs compress cleanly)
+    const cbLocal = clampedT - 3.35;
+    let cbPlateY = 0.19;
+    let cbBikeY = 0.96;
+    if (cbLocal > 0) {
+      const fall = THREE.MathUtils.clamp(cbLocal / 0.2, 0, 1);
+      const bounce = cbLocal > 0.2 ? Math.abs(Math.sin((cbLocal - 0.2) * 12)) * Math.exp(-(cbLocal - 0.2) * 4.5) * 0.10 : 0;
+      cbPlateY = 0.19 - fall * 0.032 + bounce * 0.12;
+      cbScale.setPlateHeight(cbPlateY);
+      const cbPlateTop = cbScale.plateGroup.position.y + 0.03;
+      cbBikeY = fall < 1 ? THREE.MathUtils.lerp(0.96, cbPlateTop, fall * fall) : cbPlateTop + bounce;
     } else {
-      const x = THREE.MathUtils.lerp(-4.0, 4.0, p);
-      let y = s.yOff + (showTorso ? 1.25 : 0.7);
-      if (showTorso && y < 0.98) y = 1.08 + Math.abs(Math.sin(x)) * 0.3;
-      dummyObj.position.set(x, y, s.zOff);
-      if (i % 3 === 0) {
-        dummyObj.scale.set(0.9, 0.9, 0.9);
-        tmpColor.copy(colSnow);
+      cbScale.setPlateHeight(0.19);
+    }
+    cbBike.root.position.set(0.76, cbBikeY, 0.0);
+
+    tank15Icon.visible = clampedT >= 3.75;
+    tank15Icon.position.y = 1.28 + Math.sin(clampedT * 5) * 0.05;
+    tank15Icon.rotation.y = clampedT * 2.4;
+
+    actionPointLight.position.set(0.76, 1.0, 0.3);
+    actionPointLight.color.setHex(PALETTE.amber);
+    actionPointLight.intensity = 1.5 + beatPulse * 1.0;
+  }
+
+  // 4. ROUND 3: MILEAGE (4.50s - 6.25s)
+  else if (isMileage) {
+    const raceProg = THREE.MathUtils.clamp((clampedT - 4.5) / 1.75, 0, 1);
+    const reX = THREE.MathUtils.lerp(-0.34, -0.72, raceProg);
+    const cbX = THREE.MathUtils.lerp(-0.14, 0.56, raceProg);
+
+    reBike.root.position.set(reX, 0.0, -0.58);
+    reBike.root.rotation.set(0, 0.0, 0);
+    cbBike.root.position.set(cbX, 0.0, 0.58);
+    cbBike.root.rotation.set(0, 0.0, 0);
+    cbBike.setCameraSide(1); // facing right in side-scroll race
+
+    for (const w of reBike.wheels) w.rotation.z = -qT * 10.0;
+    for (const w of cbBike.wheels) w.rotation.z = -qT * 13.5;
+    reBike.chassis.position.y = Math.abs(Math.sin(qT * 36)) * 0.014;
+    cbBike.chassis.position.y = Math.abs(Math.sin(qT * 42)) * 0.012;
+
+    // Update anchor positions for Mileage callout
+    anchorReBike.position.set(reX, 0.52, -0.58);
+    anchorCbMileage.position.set(cbX, 1.02, 0.58);
+
+    reFuelGauge.fg.position.set(reX, 1.02, -0.58);
+    cbFuelGauge.fg.position.set(cbX, 1.02, 0.58);
+    const reFuelBars = Math.max(1, 5 - Math.floor(raceProg * 3.6));
+    const cbFuelBars = raceProg > 0.75 ? 4 : 5;
+    for (let i = 0; i < 5; i++) {
+      reFuelGauge.segs[i].visible = i < reFuelBars;
+      cbFuelGauge.segs[i].visible = i < cbFuelBars;
+    }
+
+    for (let i = 0; i < speedStreaks.length; i++) {
+      const sp = (clampedT * 3.2 + i * 0.2) % 1.0;
+      speedStreaks[i].position.set(cbX - 0.5 - sp * 1.1, 0.22 + (i % 3) * 0.18, 0.58 + (i % 2 === 0 ? 0.12 : -0.12));
+      speedStreaks[i].scale.x = 1.0 - sp * 0.5;
+    }
+
+    actionPointLight.position.set(cbX, 0.85, 0.85);
+    actionPointLight.color.setHex(PALETTE.cyan);
+    actionPointLight.intensity = 1.8 + beatPulse * 1.1;
+  }
+
+  // 5. ROUND 4: TECH (6.25s - 8.00s)
+  else if (isTech) {
+    reBike.root.position.set(-0.76, 0.0, 0.0);
+    reBike.root.rotation.set(0, 0.40, 0);
+    cbBike.root.position.set(0.74, 0.0, 0.0);
+    cbBike.root.rotation.set(0, Math.PI - 0.52, 0);
+
+    retroHalo.scale.setScalar(1.0 + Math.sin(clampedT * 4) * 0.04);
+    retroCrest.position.y = 1.18 + Math.sin(clampedT * 4.5) * 0.05;
+    retroCrest.rotation.y = clampedT * 2.2;
+
+    const dropTimes = [6.375, 6.75, 7.125, 7.5];
+    for (let i = 0; i < 4; i++) {
+      const dtLocal = clampedT - dropTimes[i];
+      const cg = techCubes[i].group;
+      if (dtLocal < 0) {
+        cg.visible = false;
       } else {
-        dummyObj.scale.set(1.45, 0.75, 0.75);
-        tmpColor.copy(colCyan);
+        cg.visible = true;
+        const dropAlpha = THREE.MathUtils.clamp(dtLocal / 0.18, 0, 1);
+        const ease = 1 - Math.pow(1 - dropAlpha, 3);
+        const [tx, ty, tz] = techTargets[i];
+        cg.position.set(tx, THREE.MathUtils.lerp(ty + 0.95, ty, ease), tz);
+        cg.rotation.y = clampedT * 2.6 + i;
+        cg.scale.setScalar(1.0 + beatPulse * 0.14);
       }
     }
 
+    cbBike.caliperMat.emissive.setHex(PALETTE.cyan);
+    cbBike.caliperMat.emissiveIntensity = clampedT >= 7.5 ? 0.65 + beatPulse * 0.65 : 0.15;
+
+    actionPointLight.position.set(0.55, 0.95, 0.45);
+    actionPointLight.color.setHex(PALETTE.cyan);
+    actionPointLight.intensity = 1.9 + beatPulse * 1.2;
+  }
+
+  // 6. FINAL ROUND: PRICE & SELECT YOUR BIKE (8.00s - 10.00s)
+  else if (isPrice) {
+    const stackProg = THREE.MathUtils.clamp((clampedT - 8.0) / 0.75, 0, 1);
+    const reCount = Math.ceil(stackProg * 7);
+    const cbCount = Math.ceil(stackProg * 9);
+    const coinSpinT = isSelectFreeze ? 9.0 : clampedT;
+    for (let i = 0; i < reCoins.length; i++) {
+      reCoins[i].visible = i < reCount;
+      reCoins[i].rotation.y = coinSpinT * 2.0 + i * 0.2;
+    }
+    for (let i = 0; i < cbCoins.length; i++) {
+      cbCoins[i].visible = i < cbCount;
+      cbCoins[i].rotation.y = -coinSpinT * 2.0 + i * 0.2;
+    }
+
+    const selectActive = clampedT >= 9.0;
+    splitDivider.visible = selectActive;
+    selectCursor.visible = selectActive;
+    if (selectActive) {
+      const toggleLeft = Math.floor((clampedT - 9.0) * 4) % 2 === 0;
+      selectCursor.position.x = toggleLeft ? -0.76 : 0.76;
+      selectCursor.position.y = 1.18 + Math.abs(Math.sin(clampedT * 10)) * 0.08;
+      splitDivider.scale.x = 1.0 + beatPulse * 0.45;
+    }
+
+    actionPointLight.position.set(0, 0.9, 0.6);
+    actionPointLight.color.setHex(PALETTE.amberBright);
+    actionPointLight.intensity = 2.0 + beatPulse * 1.2;
+  }
+
+  // 3D Pixel Star Burst over round winner when scoreboard star lights up
+  const starEvents = [
+    { t: 2.5, x: 0.76, color: PALETTE.cyan },
+    { t: 4.25, x: 0.76, color: PALETTE.cyan },
+    { t: 6.0, x: 0.56, color: PALETTE.cyan },
+    { t: 7.75, x: 0.74, color: PALETTE.cyan },
+    { t: 8.75, x: -0.76, color: PALETTE.amberBright },
+  ];
+  const activeStar = !isPolarBear && !isOstrichEgg
+    ? starEvents.find((ev) => clampedT >= ev.t && clampedT < ev.t + 0.55)
+    : null;
+  if (activeStar) {
+    const sp = (clampedT - activeStar.t) / 0.55;
+    starBurstGroup.visible = true;
+    starBarMat.color.setHex(activeStar.color);
+    starBurstGroup.position.set(activeStar.x, 1.05 + sp * 0.55, 0.25);
+    starBurstGroup.rotation.y = sp * Math.PI * 3.0;
+    const sc = sp < 0.25 ? sp / 0.25 * 1.3 : 1.3 * (1 - (sp - 0.25) / 0.75);
+    starBurstGroup.scale.setScalar(Math.max(0.01, sc));
+  } else {
+    starBurstGroup.visible = false;
+  }
+
+  // Reset static anchors when not in mileage
+  if (!isMileage) {
+    anchorReBike.position.set(-0.76, 0.52, 0.12);
+    anchorCbMileage.position.set(0.76, 1.02, 0.12);
+  }
+
+  // Exhaust Rev Puffs (active in VS, Power, and Mileage)
+  const showExhaust = isVs || isPower || isMileage;
+  for (let i = 0; i < exhaustPuffs.length; i++) {
+    const puff = exhaustPuffs[i];
+    puff.visible = showExhaust;
+    if (!showExhaust) continue;
+    const isLeft = i % 2 === 0;
+    const baseBike = isLeft ? reBike.root : cbBike.root;
+    const p = (clampedT * 1.6 + i * 0.18) % 1.0;
+    const dir = isMileage ? -1 : isLeft ? -1 : 1;
+    puff.position.set(
+      baseBike.position.x + dir * (0.62 + p * 0.55),
+      0.20 + p * 0.24,
+      baseBike.position.z + (isLeft ? 0.12 : -0.12),
+    );
+    puff.scale.setScalar((1 - p * 0.55) * 0.95);
+    puff.material.opacity = (1 - p) * 0.72;
+  }
+
+  // Instanced Arcade Sparks & Speed Particles (paused on SELECT YOUR BIKE freeze)
+  const pTime = isSelectFreeze ? 9.0 : clampedT;
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const s = particleSeeds[i];
+    const p = (s.phase + pTime * s.speed) % 1.0;
+    if (isMileage) {
+      const x = THREE.MathUtils.lerp(2.4, -2.4, p);
+      dummyObj.position.set(x, s.yOff, s.zOff);
+      dummyObj.scale.set(1.6, 0.55, 0.55);
+      tmpColor.copy(i % 2 === 0 ? colCyan : colWhite);
+    } else if (isPower || isTech) {
+      const ang = p * Math.PI * 2 + i;
+      const rad = 0.55 + (i % 4) * 0.22;
+      dummyObj.position.set(
+        (isTech ? 0.74 : 0.0) + Math.cos(ang) * rad,
+        0.15 + p * 1.35,
+        Math.sin(ang) * 0.35,
+      );
+      dummyObj.scale.setScalar(0.85 + beatPulse * 0.35);
+      tmpColor.copy(i % 2 === 0 ? colCyan : colAmber);
+    } else {
+      dummyObj.position.set(s.xOff, 0.12 + Math.abs(Math.sin(p * Math.PI)) * 1.4, s.zOff);
+      dummyObj.scale.setScalar(0.75 + beatPulse * 0.3);
+      tmpColor.copy(i % 3 === 0 ? colCoral : i % 3 === 1 ? colAmber : colCyan);
+    }
     dummyObj.rotation.set(0, 0, 0);
     dummyObj.updateMatrix();
     particleMesh.setMatrixAt(i, dummyObj.matrix);
@@ -1782,17 +2175,23 @@ function updateSceneAtTime(t, triggerAudio = false) {
   particleMesh.instanceMatrix.needsUpdate = true;
   if (particleMesh.instanceColor) particleMesh.instanceColor.needsUpdate = true;
 
-  // 7. Camera Pose + Beat-Synced Impact Shake
-  const pose = getCameraPose(clampedT);
+  // Camera Pose + Beat-Synced Impact Shake
+  const pose = isPolarBear
+    ? polarBearScene.getCameraPose(clampedT)
+    : isOstrichEgg
+      ? ostrichEggScene.getCameraPose(clampedT)
+      : getCameraPose(clampedT);
   const isBeatHit =
-    (clampedT >= 1.0 && clampedT < 1.14) ||
-    (clampedT >= 2.0 && clampedT < 2.14) ||
-    (clampedT >= 3.25 && clampedT < 3.39) ||
+    (clampedT >= 0.5 && clampedT < 0.64) ||
+    (clampedT >= 1.5 && clampedT < 1.64) ||
+    (clampedT >= 3.0 && clampedT < 3.16) ||
     (clampedT >= 4.5 && clampedT < 4.64) ||
-    (clampedT >= 6.0 && clampedT < 6.14) ||
-    (clampedT >= 7.5 && clampedT < 7.64);
-  const shakeX = isBeatHit ? Math.sin(clampedT * 150) * 0.045 : 0;
-  const shakeY = isBeatHit ? Math.cos(clampedT * 180) * 0.045 : 0;
+    (clampedT >= 6.25 && clampedT < 6.39) ||
+    (clampedT >= 8.0 && clampedT < 8.14) ||
+    (clampedT >= 9.0 && clampedT < 9.14);
+  const shakeAmt = clampedT >= 3.0 && clampedT < 3.16 ? 0.065 : 0.042;
+  const shakeX = isBeatHit ? Math.sin(clampedT * 155) * shakeAmt : 0;
+  const shakeY = isBeatHit ? Math.cos(clampedT * 185) * shakeAmt : 0;
 
   if (camera.fov !== pose.fov) {
     camera.fov = pose.fov;
@@ -1802,32 +2201,50 @@ function updateSceneAtTime(t, triggerAudio = false) {
   camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
   camera.updateMatrixWorld();
 
-  // 9. Bayer 4x4 Loop Dissolve
+  // Bayer 4x4 Loop Dissolve
   let ditherFade = 0;
   if (clampedT < 0.12) {
     ditherFade = 1 - clampedT / 0.12;
-  } else if (clampedT > 9.75) {
-    ditherFade = (clampedT - 9.75) / 0.25;
+  } else if (clampedT > DURATION - 0.25) {
+    ditherFade = (clampedT - (DURATION - 0.25)) / 0.25;
   }
   bayerPass.uniforms.uFade.value = THREE.MathUtils.clamp(ditherFade, 0, 1);
 
-  // 10. Sync HUD Elements + Individual Layer Toggles
-  let modeText = "REAL SPEED";
-  let modeClass = "is-real";
-  let activeStage = 0;
-  if (showDen) {
-    modeText = "SNOW DEN";
-    modeClass = "is-coral";
-    activeStage = 1;
-  } else if (showTorso) {
-    modeText = "MACRO 2X";
-    modeClass = "is-slow";
-    activeStage = 2;
-  } else if (showPaw) {
-    modeText = "PAW GRIP";
-    modeClass = "is-slow";
-    activeStage = 3;
+  // Sync HUD Elements + 8-Bit Scoreboard + Layer Toggles
+  let modeText = polarHud ? polarHud.modeText : "350CC VS.";
+  let modeClass = polarHud ? polarHud.modeClass : "is-coral";
+  let activeStage = polarHud ? polarHud.activeStage : -1;
+  if (!polarHud) {
+    if (isPower) {
+      modeText = "R1: POWER";
+      modeClass = "is-slow";
+      activeStage = 0;
+    } else if (isWeight) {
+      modeText = "R2: WEIGHT";
+      modeClass = "is-coral";
+      activeStage = 1;
+    } else if (isMileage) {
+      modeText = "R3: MILEAGE";
+      modeClass = "is-real";
+      activeStage = 2;
+    } else if (isTech) {
+      modeText = "R4: TECH";
+      modeClass = "is-real";
+      activeStage = 3;
+    } else if (isPrice) {
+      modeText = "FINAL: PRICE";
+      modeClass = "is-slow";
+      activeStage = 4;
+    }
   }
+
+  const { reStars, cbStars } = polarHud
+    ? { reStars: polarHud.reStars, cbStars: polarHud.cbStars }
+    : getScoreboardState(clampedT);
+  renderStarString(scoreReStarsEl, reStars, 4);
+  renderStarString(scoreCbStarsEl, cbStars, 4);
+  telemetryPillEl.classList.toggle("beat-pop", beatPulse > 0.45);
+  telemetryPillEl.classList.toggle("star-earned", !polarHud && Boolean(activeStar));
 
   topicBannerEl.textContent = activeTopicBanner;
   topicBannerEl.style.display = layerVisibility.banner ? "" : "none";
@@ -1842,18 +2259,55 @@ function updateSceneAtTime(t, triggerAudio = false) {
   beatDotEl.classList.toggle("on", beatPulse > 0.35);
   bpmReadoutEl.textContent = `BEAT ${String(beatNum1).padStart(2, "0")}`;
 
+  const ladderLabels = isPolarBear
+    ? ["ACTIVE", "SNOW DEN", "FUR+4\"FAT", "PAW GRIP"]
+    : isOstrichEgg
+      ? ["01 HOOK", "02 WILD", "03 DRILL", "04 24 EGGS"]
+      : ["R1 POWER", "R2 WEIGHT", "R3 MILEAGE", "R4 TECH", "R5 PRICE"];
+
   for (const el of rungEls) {
     const st = Number(el.dataset.stage);
+    const labelText = ladderLabels[st];
+    el.style.display = labelText ? "" : "none";
+    if (labelText) {
+      const txtEl = el.querySelector(".rung-text");
+      if (txtEl && txtEl.textContent !== labelText) txtEl.textContent = labelText;
+    }
     const active = st === activeStage;
     el.classList.toggle("active", active);
-    el.classList.toggle("cold", active && st === 0);
+    el.classList.toggle("cold", active && (st === 2 || st === 3));
     el.classList.toggle("warm", active && st === 1);
     el.classList.toggle("beat-pop", active && beatPulse > 0.45);
   }
 
-  const showSleep = layerVisibility.sleep && clampedT < 2.0;
-  sleepBadgeEl.hidden = !showSleep;
-  sleepXEl.hidden = !(showSleep && clampedT >= 1.0);
+  // VS. FIGHT! / SELECT YOUR BIKE / SLEEP badge (layerVisibility.sleep)
+  if (polarHud) {
+    sleepBadgeEl.hidden = !(layerVisibility.sleep && polarHud.showBadge);
+    sleepBadgeEl.classList.remove("is-select", "is-fight");
+    sleepIconEl.textContent = polarHud.badgeIcon;
+    sleepWordEl.textContent = polarHud.badgeWord;
+    sleepXEl.hidden = polarHud.badgeXHidden;
+    sleepXEl.textContent = polarHud.badgeXText;
+  } else {
+    const showVsBadge = layerVisibility.sleep && isVs;
+    const showSelectBadge = layerVisibility.sleep && clampedT >= 9.0;
+    sleepBadgeEl.hidden = !(showVsBadge || showSelectBadge);
+    if (showVsBadge) {
+      sleepBadgeEl.classList.remove("is-select");
+      sleepBadgeEl.classList.toggle("is-fight", clampedT >= 0.5);
+      sleepIconEl.textContent = "⚡";
+      sleepWordEl.textContent = clampedT >= 0.5 ? "350CC BATTLE — FIGHT!" : "ARCADE VS.";
+      sleepXEl.hidden = !(clampedT >= 0.5 && clampedT < 0.72);
+      sleepXEl.textContent = "FIGHT!";
+    } else if (showSelectBadge) {
+      sleepBadgeEl.classList.remove("is-fight");
+      sleepBadgeEl.classList.add("is-select");
+      const cursorOn = Math.floor((clampedT - 9.0) * 4) % 2 === 0;
+      sleepIconEl.textContent = cursorOn ? "▶" : "▷";
+      sleepWordEl.textContent = "SELECT YOUR BIKE";
+      sleepXEl.hidden = true;
+    }
+  }
 
   const popCue = layerVisibility.pop
     ? POP_CUES.find((c) => clampedT >= c.start && clampedT < c.end)
@@ -1902,14 +2356,19 @@ function updateSceneAtTime(t, triggerAudio = false) {
       Math.max(1, Math.floor(rawTitle.length * typeProgress)),
     );
 
-    const anchorObj = ANCHOR_MAP[activeCallout.anchorKey] || anchorWalkBear;
+    const activeAnchorMap = isPolarBear
+      ? polarBearScene.anchorMap
+      : isOstrichEgg
+        ? ostrichEggScene.anchorMap
+        : ANCHOR_MAP;
+    const anchorObj = activeAnchorMap[activeCallout.anchorKey] || activeAnchorMap.reBike || Object.values(activeAnchorMap)[0];
     anchorObj.getWorldPosition(projVec);
     projVec.project(camera);
     const ax = (projVec.x * 0.5 + 0.5) * STAGE_W;
     const ay = (-projVec.y * 0.5 + 0.5) * STAGE_H;
 
-    const bx = Number(activeCallout.boxX) || 540;
-    const by = Number(activeCallout.boxY) || 1280;
+    const bx = Number(activeCallout.boxX) || 470;
+    const by = Number(activeCallout.boxY) || 1345;
     const lx = THREE.MathUtils.lerp(ax, bx, easeLine);
     const ly = THREE.MathUtils.lerp(ay, by, easeLine);
 
@@ -1982,7 +2441,6 @@ function renderFrame() {
 
 renderer.setAnimationLoop(renderFrame);
 
-// Unlock WebAudio cleanly on first user pointer/key gesture unless muted
 function unlockAudioOnGesture() {
   if (!audioUserMuted) {
     ensureAudioContext();
@@ -2108,16 +2566,18 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   const beatFrac = clampedT / BEAT_SEC - beatIdx0;
   const beatPulse = beatFrac < 0.24 ? 1 - beatFrac / 0.24 : 0;
 
-  const showDen = clampedT >= 2.0 && clampedT < 3.25;
-  const showTorso = clampedT >= 4.5 && clampedT < 7.5;
-  const showPaw = clampedT >= 7.5 && clampedT < 9.5;
+  const isVs = clampedT < 1.5;
+  const isPower = clampedT >= 1.5 && clampedT < 3.0;
+  const isWeight = clampedT >= 3.0 && clampedT < 4.5;
+  const isMileage = clampedT >= 4.5 && clampedT < 6.25;
+  const isTech = clampedT >= 6.25 && clampedT < 8.0;
+  const isPrice = clampedT >= 8.0;
 
   ctx.save();
   ctx.scale(exportW / STAGE_W, exportH / STAGE_H);
   ctx.textBaseline = "middle";
   const fontFamily = '"Press Start 2P", "Courier New", monospace';
 
-  // Helper for sharp pixel box
   const drawBox = (x, y, w, h, fill, stroke, strokeW = 3) => {
     ctx.fillStyle = fill;
     ctx.fillRect(x, y, w, h);
@@ -2128,7 +2588,7 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
     }
   };
 
-  // 1. Topic Title Banner (top: 6.6%, centered around x=47.2% = 510)
+  // 1. Topic Title Banner
   if (layerVisibility.banner) {
     const bw = 842;
     const bh = 62;
@@ -2142,60 +2602,83 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
     ctx.fillText(activeTopicBanner, 510, by + bh / 2 + 2);
   }
 
-  // 2. Speed Pill (left: 6.5% = 70, top: 12.2% = 234)
+  // 2. Top-Left Round/Speed Pill
   if (layerVisibility.speed) {
-    let modeText = "▶ REAL SPEED";
-    let borderCol = "#2CE8F5";
-    if (showDen) {
-      modeText = "▶ SNOW DEN";
-      borderCol = "#FF4D33";
-    } else if (showTorso) {
-      modeText = "▶ MACRO 2X";
+    let modeText = "▶ 350CC VS.";
+    let borderCol = "#FF4D33";
+    if (isPower) {
+      modeText = "▶ R1: POWER";
       borderCol = "#FFB000";
-    } else if (showPaw) {
-      modeText = "▶ PAW GRIP";
+    } else if (isWeight) {
+      modeText = "▶ R2: WEIGHT";
+      borderCol = "#FF4D33";
+    } else if (isMileage) {
+      modeText = "▶ R3: MILEAGE";
+      borderCol = "#2CE8F5";
+    } else if (isTech) {
+      modeText = "▶ R4: TECH";
+      borderCol = "#2CE8F5";
+    } else if (isPrice) {
+      modeText = "▶ FINAL: PRICE";
       borderCol = "#FFB000";
     }
-    drawBox(70, 234, 210, 38, "#000000", borderCol, 2.5);
+    drawBox(70, 234, 256, 38, "#000000", borderCol, 2.5);
     ctx.fillStyle = borderCol;
-    ctx.font = `14px ${fontFamily}`;
+    ctx.font = `13px ${fontFamily}`;
     ctx.textAlign = "left";
     ctx.fillText(modeText, 84, 254);
   }
 
-  // 3. Telemetry Pill (right: 11.8% -> right edge 952, top: 234)
+  // 3. Top-Right 8-Bit Scoreboard (RE vs CB Stars)
   if (layerVisibility.temp) {
-    drawBox(774, 234, 178, 56, "#000000", "#2B4263", 2.5);
+    const { reStars, cbStars } = getScoreboardState(clampedT);
+    const starHighlight =
+      (clampedT >= 2.5 && clampedT < 3.05) ||
+      (clampedT >= 4.25 && clampedT < 4.8) ||
+      (clampedT >= 6.0 && clampedT < 6.55) ||
+      (clampedT >= 7.75 && clampedT < 8.3) ||
+      (clampedT >= 8.75 && clampedT < 9.3);
+    drawBox(744, 234, 208, 72, "rgba(0,0,0,0.92)", starHighlight ? "#2CE8F5" : "#FFB000", 2.5);
+    ctx.font = `10px ${fontFamily}`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#FFD24C";
+    ctx.fillText("SCORE ★", 850, 249);
     ctx.font = `12px ${fontFamily}`;
     ctx.textAlign = "left";
-    ctx.fillStyle = "#8CA3BA";
-    ctx.fillText("ICE", 786, 252);
-    ctx.fillText("CORE", 786, 274);
-    ctx.textAlign = "right";
+    ctx.fillStyle = "#FFD24C";
+    ctx.fillText("RE", 760, 272);
     ctx.fillStyle = "#2CE8F5";
-    ctx.fillText("-40°C", 940, 252);
-    ctx.fillStyle = "#FF4D33";
-    ctx.fillText("37°C", 940, 274);
+    ctx.fillText("CB", 760, 293);
+
+    const drawStars = (count, y, litColor) => {
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i < count ? litColor : "#2F4563";
+        ctx.fillText(i < count ? "★" : "☆", 830 + i * 28, y);
+      }
+    };
+    drawStars(reStars, 272, "#FFD24C");
+    drawStars(cbStars, 293, "#2CE8F5");
   }
 
-  // 4. Mode Ladder (right edge 952, top: 445)
+  // 4. Right-Side 5-Rung Round Ladder
   if (layerVisibility.ladder) {
-    const lx = 768;
-    const ly = 445;
-    const lw = 184;
-    drawBox(lx, ly, lw, 178, "rgba(0,0,0,0.88)", "#2B4263", 2.5);
+    const lx = 762;
+    const ly = 470;
+    const lw = 190;
+    drawBox(lx, ly, lw, 208, "rgba(0,0,0,0.88)", "#2B4263", 2.5);
     ctx.fillStyle = "#8CA3BA";
     ctx.font = `11px ${fontFamily}`;
     ctx.textAlign = "center";
-    ctx.fillText("MODE", lx + lw / 2, ly + 18);
+    ctx.fillText("ROUND", lx + lw / 2, ly + 18);
 
     const stages = [
-      { label: "ACTIVE", col: "#2CE8F5", bg: "#061D24" },
-      { label: "SNOW DEN", col: "#FF4D33", bg: "#240905" },
-      { label: "FUR+4\"FAT", col: "#FFB000", bg: "#1F1704" },
-      { label: "PAW GRIP", col: "#FFB000", bg: "#1F1704" },
+      { label: "R1 POWER", col: "#FFB000", bg: "#1F1704" },
+      { label: "R2 WEIGHT", col: "#FF4D33", bg: "#240905" },
+      { label: "R3 MILEAGE", col: "#2CE8F5", bg: "#061D24" },
+      { label: "R4 TECH", col: "#2CE8F5", bg: "#061D24" },
+      { label: "R5 PRICE", col: "#FFB000", bg: "#1F1704" },
     ];
-    const activeStage = showDen ? 1 : showTorso ? 2 : showPaw ? 3 : 0;
+    const activeStage = isPower ? 0 : isWeight ? 1 : isMileage ? 2 : isTech ? 3 : isPrice ? 4 : -1;
     for (let i = 0; i < stages.length; i++) {
       const ry = ly + 34 + i * 29;
       const on = i === activeStage;
@@ -2211,17 +2694,17 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
     ctx.fillStyle = "#FFB000";
     ctx.font = `11px ${fontFamily}`;
     ctx.textAlign = "center";
-    ctx.fillText(`BEAT ${String(beatNum1).padStart(2, "0")}`, lx + lw / 2, ly + 162);
+    ctx.fillText(`BEAT ${String(beatNum1).padStart(2, "0")}`, lx + lw / 2, ly + 192);
   }
 
-  // 5. On-Screen Text Pop Chips (top: 326)
+  // 5. On-Screen Text Pop Chips
   if (layerVisibility.pop) {
     const popCue = POP_CUES.find((c) => clampedT >= c.start && clampedT < c.end);
     if (popCue) {
-      ctx.font = `16px ${fontFamily}`;
+      ctx.font = `14px ${fontFamily}`;
       let totalW = 0;
       const widths = popCue.chips.map((ch) => {
-        const w = ctx.measureText(ch.text).width + 28;
+        const w = ctx.measureText(ch.text).width + 24;
         totalW += w + 10;
         return w;
       });
@@ -2237,33 +2720,40 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
           ch.cls === "is-coral" ? "#FFFFFF" :
           ch.cls === "is-black" ? "#FFD24C" : "#000000";
         const border = ch.cls === "is-black" ? "#FFFFFF" : "#000000";
-        drawBox(cx + 3, 329, cw, 38, "#000000", null);
-        drawBox(cx, 326, cw, 38, bg, border, 2.5);
+        drawBox(cx + 3, 329, cw, 36, "#000000", null);
+        drawBox(cx, 326, cw, 36, bg, border, 2.5);
         ctx.fillStyle = fg;
         ctx.textAlign = "center";
-        ctx.fillText(ch.text, cx + cw / 2, 346);
+        ctx.fillText(ch.text, cx + cw / 2, 345);
         cx += cw + 10;
       }
     }
   }
 
-  // 6. Beat 3 SLEEP Badge + Red X
-  if (layerVisibility.sleep && clampedT < 2.0) {
-    drawBox(145, 466, 184, 48, "#000000", "#5C7A99", 3);
-    ctx.font = `16px ${fontFamily}`;
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#2CE8F5";
-    ctx.fillText("☾", 160, 491);
-    ctx.fillStyle = "#DCEAF7";
-    ctx.fillText("SLEEP", 190, 491);
-    if (clampedT >= 1.0) {
-      ctx.fillStyle = "rgba(255, 77, 51, 0.22)";
-      ctx.fillRect(145, 466, 184, 48);
-      ctx.fillStyle = "#FF4D33";
-      ctx.font = `36px ${fontFamily}`;
-      ctx.textAlign = "center";
-      ctx.fillText("✕", 237, 493);
-    }
+  // 6. Arcade VS. / Select Your Bike Badge
+  if (layerVisibility.sleep && (isVs || clampedT >= 9.0)) {
+    const isSel = clampedT >= 9.0;
+    const isFight = isVs && clampedT >= 0.5;
+    const fightFlash = isFight && Math.floor(clampedT * 8) % 2 === 1;
+    const text = isSel
+      ? `${Math.floor((clampedT - 9.0) * 4) % 2 === 0 ? "▶" : "▷"} SELECT YOUR BIKE`
+      : isFight
+        ? "⚡ 350CC BATTLE — FIGHT!"
+        : "⚡ ARCADE VS.";
+    const bw = isFight ? 420 : 350;
+    drawBox(
+      510 - bw / 2,
+      444,
+      bw,
+      48,
+      fightFlash ? "rgba(45,10,4,0.95)" : "rgba(0,0,0,0.94)",
+      isSel ? "#2CE8F5" : fightFlash ? "#FF4D33" : "#FFB000",
+      3,
+    );
+    ctx.font = `14px ${fontFamily}`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = isSel ? "#FFFFFF" : "#FFD24C";
+    ctx.fillText(text, 510, 469);
   }
 
   // 7. Callout Box + 3D Leader Line
@@ -2279,7 +2769,12 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
         Math.max(1, Math.floor(activeCallout.title.length * typeProgress)),
       );
 
-      const anchorObj = ANCHOR_MAP[activeCallout.anchorKey] || anchorWalkBear;
+      const activeAnchorMap = isPolarBear
+      ? polarBearScene.anchorMap
+      : isOstrichEgg
+        ? ostrichEggScene.anchorMap
+        : ANCHOR_MAP;
+    const anchorObj = activeAnchorMap[activeCallout.anchorKey] || activeAnchorMap.reBike || Object.values(activeAnchorMap)[0];
       anchorObj.getWorldPosition(projVec);
       projVec.project(camera);
       const ax = (projVec.x * 0.5 + 0.5) * STAGE_W;
@@ -2420,7 +2915,7 @@ async function startVideoRender() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `polar-bear-120bpm-${presetKey}.${ext}`;
+    a.download = `${activeProjectId}-120bpm-${presetKey}.${ext}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -2720,7 +3215,8 @@ const themeBtn = document.getElementById("theme-btn");
 function setDarkUiMode(isDark) {
   document.body.classList.toggle("dark-ui", isDark);
   if (themeBtn) {
-    themeBtn.textContent = isDark ? "LIGHT UI" : "DARK UI";
+    themeBtn.setAttribute("aria-pressed", String(isDark));
+    themeBtn.setAttribute("title", isDark ? "Switch to Light UI (D)" : "Switch to Dark UI (D)");
     themeBtn.classList.toggle("is-active", isDark);
   }
   try {
@@ -2824,6 +3320,14 @@ function applyProjectData(rawProj) {
   activeProjectName = proj.name;
   activeTopicBanner = proj.topicBanner;
   activeSceneMeta = structuredClone(proj.scene);
+  activeSceneId =
+    proj.scene?.id === "polar-bear-survival"
+      ? "polar-bear-survival"
+      : proj.scene?.id === "ostrich-egg"
+        ? "ostrich-egg"
+        : "classic-350-vs-cb350";
+  DURATION = Number(proj.duration || 10.0);
+  renderBeatTicks();
 
   const st = proj.settings || {};
   if (typeof st.audioEnabled === "boolean") {
@@ -3140,12 +3644,14 @@ async function initProjectMenu() {
     }
   })();
 
-  if (knownProjects.length === 0) {
+  if (!merged.has(activeProjectId)) {
     await saveActiveProject();
-  } else if (savedActiveId && merged.has(savedActiveId)) {
+  } else if (savedActiveId === activeProjectId || !savedActiveId) {
+    await switchProjectById(activeProjectId, false);
+  } else if (merged.has(savedActiveId)) {
     await switchProjectById(savedActiveId, false);
   } else {
-    await switchProjectById(knownProjects[0].id, false);
+    await saveActiveProject();
   }
   renderProjectDropdown();
 }
