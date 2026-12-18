@@ -1,0 +1,230 @@
+{
+  "schema": "pixeldance.pdpv.v1",
+  "id": "rose-life",
+  "name": "Secret Life of a Rose",
+  "bpm": 120,
+  "duration": 20,
+  "topicBanner": "SECRET LIFE OF A ROSE \ud83c\udf39",
+  "scene": {
+    "id": "rose-life",
+    "rigs": [
+      "hook",
+      "foundation",
+      "growth",
+      "bloom",
+      "reset"
+    ],
+    "timelineSegments": [
+      {
+        "start": 0,
+        "end": 3.5,
+        "rig": "hook",
+        "mode": "01 HOOK"
+      },
+      {
+        "start": 3.5,
+        "end": 7.5,
+        "rig": "foundation",
+        "mode": "02 PLANT"
+      },
+      {
+        "start": 7.5,
+        "end": 11.5,
+        "rig": "growth",
+        "mode": "03 WATER"
+      },
+      {
+        "start": 11.5,
+        "end": 15.5,
+        "rig": "bloom",
+        "mode": "04 45\u00b0 CUT"
+      },
+      {
+        "start": 15.5,
+        "end": 20,
+        "rig": "reset",
+        "mode": "05 REGROW"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-18T20:32:07.770257+00:00",
+  "settings": {
+    "audioEnabled": true,
+    "renderResolution": "2k",
+    "safeZoneVisible": false,
+    "layerVisibility": {
+      "banner": true,
+      "speed": false,
+      "temp": false,
+      "pop": true,
+      "sleep": false,
+      "ladder": false,
+      "callout": true,
+      "captions": true
+    }
+  },
+  "storyboard": {
+    "voiceoverCues": [
+      {
+        "start": 0,
+        "end": 3.5,
+        "lines": [
+          "\"A rose takes weeks to bloom,",
+          "and days to fade\u2014unless farmed right.\""
+        ]
+      },
+      {
+        "start": 3.5,
+        "end": 7.5,
+        "lines": [
+          "\"Start with well-drained soil",
+          "and 6+ hours of direct sunlight.\""
+        ]
+      },
+      {
+        "start": 7.5,
+        "end": 11.5,
+        "lines": [
+          "\"Water deeply at the roots\u2014never",
+          "on leaves, to prevent fungal rot.\""
+        ]
+      },
+      {
+        "start": 11.5,
+        "end": 15.5,
+        "lines": [
+          "\"Harvest early morning hydrated,",
+          "cutting stems at a 45-degree angle.\""
+        ]
+      },
+      {
+        "start": 15.5,
+        "end": 20,
+        "lines": [
+          "\"Snip faded blooms above a 5-leaf node",
+          "to redirect energy into new roses.\""
+        ]
+      }
+    ],
+    "popCues": [
+      {
+        "start": 0,
+        "end": 3.5,
+        "chips": [
+          {
+            "text": "HOW ROSES GROW & FADE \ud83c\udf39",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 3.5,
+        "end": 7.5,
+        "chips": [
+          {
+            "text": "TIP 1: 6+ HRS SUN",
+            "cls": ""
+          },
+          {
+            "text": "DRAINED ACIDIC SOIL",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 7.5,
+        "end": 11.5,
+        "chips": [
+          {
+            "text": "TIP 2: WATER ROOTS \ud83d\udca7",
+            "cls": "is-cyan"
+          },
+          {
+            "text": "NOT LEAVES",
+            "cls": "is-coral"
+          }
+        ]
+      },
+      {
+        "start": 11.5,
+        "end": 15.5,
+        "chips": [
+          {
+            "text": "TIP 3: CUT AT 45\u00b0 \u2702\ufe0f",
+            "cls": ""
+          },
+          {
+            "text": "MORNING HARVEST",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 15.5,
+        "end": 20,
+        "chips": [
+          {
+            "text": "TIP 4: DEADHEAD \ud83d\udd04",
+            "cls": "is-cyan"
+          },
+          {
+            "text": "ABOVE 5-LEAF NODE",
+            "cls": ""
+          }
+        ]
+      }
+    ],
+    "calloutCues": [
+      {
+        "start": 0.25,
+        "end": 3.5,
+        "title": "BLOOM TO FADE",
+        "sub": "PLANT -> BUD -> BLOOM -> REGROW",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-coral",
+        "anchorKey": "roseHead"
+      },
+      {
+        "start": 3.5,
+        "end": 7.5,
+        "title": "6+ HRS DIRECT SUN",
+        "sub": "WELL-DRAINED CRUMBLY SOIL",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-amber",
+        "anchorKey": "roots"
+      },
+      {
+        "start": 7.5,
+        "end": 11.5,
+        "title": "ROOT-ZONE WATER",
+        "sub": "PREVENTS BLACK SPOT ROT",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-cyan",
+        "anchorKey": "roots"
+      },
+      {
+        "start": 11.5,
+        "end": 15.5,
+        "title": "45\u00b0 CLEAN SNIP",
+        "sub": "MAXIMIZES WATER UPTAKE",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-amber",
+        "anchorKey": "cut45"
+      },
+      {
+        "start": 15.5,
+        "end": 20,
+        "title": "5-LEAF NODE RESET",
+        "sub": "TRIGGERS NEW ROSE BUDS",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-cyan",
+        "anchorKey": "leafNode"
+      }
+    ]
+  }
+}

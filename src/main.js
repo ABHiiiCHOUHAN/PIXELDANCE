@@ -11,6 +11,7 @@ import {
 } from "./pdpv.js";
 import { createPolarBearScene } from "./scenes/polarBearScene.js";
 import { createOstrichEggScene } from "./scenes/ostrichEggScene.js";
+import { createRoseLifeScene } from "./scenes/roseLifeScene.js";
 
 // ============================================================================
 // Constants & Deterministic 120 BPM Master Timeline (Beats synced to Duration)
@@ -18,7 +19,7 @@ import { createOstrichEggScene } from "./scenes/ostrichEggScene.js";
 const STAGE_W = 1080;
 const STAGE_H = 1920;
 const PIXEL_SIZE = 4; // 1080x1920 / 4 = 270x480 low-res internal pixel buffer
-let DURATION = 15.0;
+let DURATION = 20.0;
 const BPM = 120;
 const BEAT_SEC = 60 / BPM; // 0.50s per beat
 
@@ -93,6 +94,8 @@ const audioBtn = document.getElementById("audio-btn");
 const cleanBtn = document.getElementById("clean-btn");
 const exitCleanBtn = document.getElementById("exit-clean-btn");
 const resBtns = Array.from(document.querySelectorAll(".res-btn"));
+const durBtns = Array.from(document.querySelectorAll(".dur-btn"));
+const durationBadgeEl = document.getElementById("duration-badge");
 let selectedRenderRes = "1080p";
 let scheduleAutosave = () => {};
 for (const rb of resBtns) {
@@ -114,6 +117,12 @@ function renderBeatTicks() {
   beatTicksEl.replaceChildren();
   const totalBeats = Math.max(1, Math.round(DURATION / BEAT_SEC));
   scrubSlider.max = String(DURATION);
+  if (durationBadgeEl) {
+    durationBadgeEl.textContent = `${Math.round(DURATION)}S · ${totalBeats}B`;
+  }
+  for (const db of durBtns) {
+    db.classList.toggle("is-active", Number(db.dataset.dur) === Math.round(DURATION));
+  }
   for (let b = 0; b <= totalBeats; b++) {
     const tick = document.createElement("span");
     tick.className = b % 4 === 0 ? "beat-tick major" : "beat-tick";
@@ -122,6 +131,40 @@ function renderBeatTicks() {
   }
 }
 renderBeatTicks();
+
+function scaleCueArray(list, ratio) {
+  if (!Array.isArray(list)) return;
+  for (const cue of list) {
+    cue.start = Number((cue.start * ratio).toFixed(3));
+    cue.end = Number((cue.end * ratio).toFixed(3));
+  }
+}
+
+function setProjectDuration(newSec) {
+  const targetSec = Math.max(5, Math.min(60, Number(newSec) || 20));
+  const oldSec = DURATION || 20;
+  if (Math.abs(targetSec - oldSec) < 0.01) return;
+  const ratio = targetSec / oldSec;
+  DURATION = targetSec;
+  scaleCueArray(VOICEOVER_CUES, ratio);
+  scaleCueArray(POP_CUES, ratio);
+  scaleCueArray(CALLOUT_CUES, ratio);
+  if (activeSceneMeta && Array.isArray(activeSceneMeta.timelineSegments)) {
+    scaleCueArray(activeSceneMeta.timelineSegments, ratio);
+  }
+  currentTime = Math.min(DURATION - 0.01, currentTime * ratio);
+  lastStepIdx = -1;
+  renderBeatTicks();
+  updateSceneAtTime(currentTime, false);
+  scheduleAutosave();
+}
+
+for (const db of durBtns) {
+  db.addEventListener("click", () => {
+    if (isRenderingVideo) return;
+    setProjectDuration(Number(db.dataset.dur));
+  });
+}
 
 // ============================================================================
 // 120 BPM Arcade Chiptune Groove + Story-Synced SFX Synthesizer (16th Grid)
@@ -1706,10 +1749,10 @@ const DEFAULT_CALLOUT_CUES = [
   },
 ];
 
-let activeProjectId = "ostrich-egg";
-let activeProjectName = "I Stood On An Egg?!";
-let activeTopicBanner = "I STOOD ON AN EGG?!";
-let activeSceneId = "ostrich-egg";
+let activeProjectId = "rose-life";
+let activeProjectName = "Secret Life of a Rose";
+let activeTopicBanner = "SECRET LIFE OF A ROSE 🌹";
+let activeSceneId = "rose-life";
 let VOICEOVER_CUES = structuredClone(DEFAULT_VOICEOVER_CUES);
 let POP_CUES = structuredClone(DEFAULT_POP_CUES);
 let CALLOUT_CUES = structuredClone(DEFAULT_CALLOUT_CUES);
@@ -1728,9 +1771,22 @@ const ostrichEggScene = createOstrichEggScene({
 });
 scene.add(ostrichEggScene.root);
 
+const roseLifeScene = createRoseLifeScene({
+  toonGradientMap,
+  textures: { texDitherMetal, texHalftoneFuel, texStippleAsphalt },
+  audio: { playTone, playNoise, STEP_SEC },
+});
+scene.add(roseLifeScene.root);
+
 // Move all bike-compare scene children into bikeRoot so switching .pdpv projects swaps 3D worlds cleanly
 for (const child of [...scene.children]) {
-  if (child !== bikeRoot && child !== polarBearScene.root && child !== ostrichEggScene.root && !child.isLight) {
+  if (
+    child !== bikeRoot &&
+    child !== polarBearScene.root &&
+    child !== ostrichEggScene.root &&
+    child !== roseLifeScene.root &&
+    !child.isLight
+  ) {
     bikeRoot.add(child);
   }
 }
@@ -1815,23 +1871,36 @@ function updateSceneAtTime(t, triggerAudio = false) {
 
   const isPolarBear = activeSceneId === "polar-bear-survival";
   const isOstrichEgg = activeSceneId === "ostrich-egg";
-  bikeRoot.visible = !isPolarBear && !isOstrichEgg;
+  const isRoseLife = activeSceneId === "rose-life";
+  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife;
+
+  bikeRoot.visible = !isCustomScene;
   polarBearScene.root.visible = isPolarBear;
   ostrichEggScene.root.visible = isOstrichEgg;
+  roseLifeScene.root.visible = isRoseLife;
   bayerPass.uniforms.uBgColor.value.copy(
     isPolarBear
       ? polarBearScene.bayerBgColor
       : isOstrichEgg
         ? ostrichEggScene.bayerBgColor
-        : new THREE.Color(PALETTE.bgDark),
+        : isRoseLife
+          ? roseLifeScene.bayerBgColor
+          : new THREE.Color(PALETTE.bgDark),
   );
+
+  // Map timeline cleanly to each scene's native duration so 10/15/20/25/30s stretching flows smoothly
+  const nativeDur = isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
+  const sceneT = (clampedT / DURATION) * nativeDur;
 
   const totalSteps = Math.max(1, Math.round(DURATION / STEP_SEC));
   const stepIdx0 = Math.floor(clampedT / STEP_SEC) % totalSteps;
   if (triggerAudio && stepIdx0 !== lastStepIdx) {
-    if (isPolarBear || isOstrichEgg) {
+    if (isCustomScene) {
       if (audioEnabled && !audioUserMuted && audioCtx && audioCtx.state === "running") {
-        (isPolarBear ? polarBearScene : ostrichEggScene).triggerStepAudio(stepIdx0);
+        const activeMod = isPolarBear ? polarBearScene : isOstrichEgg ? ostrichEggScene : roseLifeScene;
+        const nativeSteps = Math.max(1, Math.round(nativeDur / STEP_SEC));
+        const mappedStep = Math.floor((stepIdx0 / totalSteps) * nativeSteps);
+        activeMod.triggerStepAudio(mappedStep);
       }
     } else {
       triggerStepAudio(stepIdx0);
@@ -1840,21 +1909,19 @@ function updateSceneAtTime(t, triggerAudio = false) {
   lastStepIdx = stepIdx0;
 
   let polarHud = null;
-  if (isPolarBear) {
-    const qTPolar = Math.floor(clampedT * 20) / 20;
-    polarHud = polarBearScene.updateAtTime(clampedT, beatPulse, qTPolar);
-  } else if (isOstrichEgg) {
-    const qTOstrich = Math.floor(clampedT * 20) / 20;
-    polarHud = ostrichEggScene.updateAtTime(clampedT, beatPulse, qTOstrich);
+  if (isCustomScene) {
+    const activeMod = isPolarBear ? polarBearScene : isOstrichEgg ? ostrichEggScene : roseLifeScene;
+    const qTScene = Math.floor(sceneT * 20) / 20;
+    polarHud = activeMod.updateAtTime(sceneT, beatPulse, qTScene);
   }
 
-  // Determine active round
-  const isVs = clampedT < 1.5;
-  const isPower = clampedT >= 1.5 && clampedT < 3.0;
-  const isWeight = clampedT >= 3.0 && clampedT < 4.5;
-  const isMileage = clampedT >= 4.5 && clampedT < 6.25;
-  const isTech = clampedT >= 6.25 && clampedT < 8.0;
-  const isPrice = clampedT >= 8.0;
+  // Determine active round (only runs for classic-350-vs-cb350 using sceneT)
+  const isVs = !isCustomScene && sceneT < 1.5;
+  const isPower = !isCustomScene && sceneT >= 1.5 && sceneT < 3.0;
+  const isWeight = !isCustomScene && sceneT >= 3.0 && sceneT < 4.5;
+  const isMileage = !isCustomScene && sceneT >= 4.5 && sceneT < 6.25;
+  const isTech = !isCustomScene && sceneT >= 6.25 && sceneT < 8.0;
+  const isPrice = !isCustomScene && sceneT >= 8.0;
 
   vsPropGroup.visible = isVs;
   powerPropGroup.visible = isPower;
@@ -2177,10 +2244,12 @@ function updateSceneAtTime(t, triggerAudio = false) {
 
   // Camera Pose + Beat-Synced Impact Shake
   const pose = isPolarBear
-    ? polarBearScene.getCameraPose(clampedT)
+    ? polarBearScene.getCameraPose(sceneT)
     : isOstrichEgg
-      ? ostrichEggScene.getCameraPose(clampedT)
-      : getCameraPose(clampedT);
+      ? ostrichEggScene.getCameraPose(sceneT)
+      : isRoseLife
+        ? roseLifeScene.getCameraPose(sceneT)
+        : getCameraPose(sceneT);
   const isBeatHit =
     (clampedT >= 0.5 && clampedT < 0.64) ||
     (clampedT >= 1.5 && clampedT < 1.64) ||
@@ -2263,7 +2332,9 @@ function updateSceneAtTime(t, triggerAudio = false) {
     ? ["ACTIVE", "SNOW DEN", "FUR+4\"FAT", "PAW GRIP"]
     : isOstrichEgg
       ? ["01 HOOK", "02 WILD", "03 DRILL", "04 24 EGGS"]
-      : ["R1 POWER", "R2 WEIGHT", "R3 MILEAGE", "R4 TECH", "R5 PRICE"];
+      : isRoseLife
+        ? ["01 HOOK", "02 PLANT", "03 WATER", "04 45° CUT", "05 REGROW"]
+        : ["R1 POWER", "R2 WEIGHT", "R3 MILEAGE", "R4 TECH", "R5 PRICE"];
 
   for (const el of rungEls) {
     const st = Number(el.dataset.stage);
@@ -2360,7 +2431,9 @@ function updateSceneAtTime(t, triggerAudio = false) {
       ? polarBearScene.anchorMap
       : isOstrichEgg
         ? ostrichEggScene.anchorMap
-        : ANCHOR_MAP;
+        : isRoseLife
+          ? roseLifeScene.anchorMap
+          : ANCHOR_MAP;
     const anchorObj = activeAnchorMap[activeCallout.anchorKey] || activeAnchorMap.reBike || Object.values(activeAnchorMap)[0];
     anchorObj.getWorldPosition(projVec);
     projVec.project(camera);
@@ -2563,18 +2636,25 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   const clampedT = ((t % DURATION) + DURATION) % DURATION;
   const beatIdx0 = Math.floor(clampedT / BEAT_SEC);
   const beatNum1 = beatIdx0 + 1;
-  const beatFrac = clampedT / BEAT_SEC - beatIdx0;
-  const beatPulse = beatFrac < 0.24 ? 1 - beatFrac / 0.24 : 0;
 
-  const isVs = clampedT < 1.5;
-  const isPower = clampedT >= 1.5 && clampedT < 3.0;
-  const isWeight = clampedT >= 3.0 && clampedT < 4.5;
-  const isMileage = clampedT >= 4.5 && clampedT < 6.25;
-  const isTech = clampedT >= 6.25 && clampedT < 8.0;
-  const isPrice = clampedT >= 8.0;
+  const isPolarBear = activeSceneId === "polar-bear-survival";
+  const isOstrichEgg = activeSceneId === "ostrich-egg";
+  const isRoseLife = activeSceneId === "rose-life";
+  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife;
+  const nativeDur = isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
+  const sceneT = (clampedT / DURATION) * nativeDur;
+
+  const isVs = !isCustomScene && sceneT < 1.5;
+  const isPower = !isCustomScene && sceneT >= 1.5 && sceneT < 3.0;
+  const isWeight = !isCustomScene && sceneT >= 3.0 && sceneT < 4.5;
+  const isMileage = !isCustomScene && sceneT >= 4.5 && sceneT < 6.25;
+  const isTech = !isCustomScene && sceneT >= 6.25 && sceneT < 8.0;
+  const isPrice = !isCustomScene && sceneT >= 8.0;
 
   ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.scale(exportW / STAGE_W, exportH / STAGE_H);
+  try {
   ctx.textBaseline = "middle";
   const fontFamily = '"Press Start 2P", "Courier New", monospace';
 
@@ -2606,21 +2686,28 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   if (layerVisibility.speed) {
     let modeText = "▶ 350CC VS.";
     let borderCol = "#FF4D33";
-    if (isPower) {
-      modeText = "▶ R1: POWER";
-      borderCol = "#FFB000";
-    } else if (isWeight) {
-      modeText = "▶ R2: WEIGHT";
-      borderCol = "#FF4D33";
-    } else if (isMileage) {
-      modeText = "▶ R3: MILEAGE";
-      borderCol = "#2CE8F5";
-    } else if (isTech) {
-      modeText = "▶ R4: TECH";
-      borderCol = "#2CE8F5";
-    } else if (isPrice) {
-      modeText = "▶ FINAL: PRICE";
-      borderCol = "#FFB000";
+    if (isRoseLife) {
+      if (sceneT < 3.5) { modeText = "▶ 01 HOOK"; borderCol = "#FF4D33"; }
+      else if (sceneT < 7.5) { modeText = "▶ 02 PLANT"; borderCol = "#FFB000"; }
+      else if (sceneT < 11.5) { modeText = "▶ 03 WATER"; borderCol = "#2CE8F5"; }
+      else if (sceneT < 15.5) { modeText = "▶ 04 45° CUT"; borderCol = "#FFB000"; }
+      else { modeText = "▶ 05 REGROW"; borderCol = "#2CE8F5"; }
+    } else if (isOstrichEgg) {
+      if (sceneT < 3.0) { modeText = "▶ 01 HOOK"; borderCol = "#FF4D33"; }
+      else if (sceneT < 7.0) { modeText = "▶ 02 STORY"; borderCol = "#FFB000"; }
+      else if (sceneT < 11.0) { modeText = "▶ 03 TWIST"; borderCol = "#2CE8F5"; }
+      else { modeText = "▶ 04 QUESTION"; borderCol = "#FFB000"; }
+    } else if (isPolarBear) {
+      if (sceneT >= 2.0 && sceneT < 3.25) { modeText = "▶ SNOW DEN"; borderCol = "#FF4D33"; }
+      else if (sceneT >= 4.5 && sceneT < 7.5) { modeText = "▶ MACRO 2X"; borderCol = "#FFB000"; }
+      else if (sceneT >= 7.5 && sceneT < 9.5) { modeText = "▶ PAW GRIP"; borderCol = "#2CE8F5"; }
+      else { modeText = "▶ REAL SPEED"; borderCol = "#2CE8F5"; }
+    } else {
+      if (isPower) { modeText = "▶ R1: POWER"; borderCol = "#FFB000"; }
+      else if (isWeight) { modeText = "▶ R2: WEIGHT"; borderCol = "#FF4D33"; }
+      else if (isMileage) { modeText = "▶ R3: MILEAGE"; borderCol = "#2CE8F5"; }
+      else if (isTech) { modeText = "▶ R4: TECH"; borderCol = "#2CE8F5"; }
+      else if (isPrice) { modeText = "▶ FINAL: PRICE"; borderCol = "#FFB000"; }
     }
     drawBox(70, 234, 256, 38, "#000000", borderCol, 2.5);
     ctx.fillStyle = borderCol;
@@ -2629,15 +2716,15 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
     ctx.fillText(modeText, 84, 254);
   }
 
-  // 3. Top-Right 8-Bit Scoreboard (RE vs CB Stars)
-  if (layerVisibility.temp) {
-    const { reStars, cbStars } = getScoreboardState(clampedT);
+  // 3. Top-Right 8-Bit Scoreboard (Bike Compare only)
+  if (layerVisibility.temp && !isCustomScene) {
+    const { reStars, cbStars } = getScoreboardState(sceneT);
     const starHighlight =
-      (clampedT >= 2.5 && clampedT < 3.05) ||
-      (clampedT >= 4.25 && clampedT < 4.8) ||
-      (clampedT >= 6.0 && clampedT < 6.55) ||
-      (clampedT >= 7.75 && clampedT < 8.3) ||
-      (clampedT >= 8.75 && clampedT < 9.3);
+      (sceneT >= 2.5 && sceneT < 3.05) ||
+      (sceneT >= 4.25 && sceneT < 4.8) ||
+      (sceneT >= 6.0 && sceneT < 6.55) ||
+      (sceneT >= 7.75 && sceneT < 8.3) ||
+      (sceneT >= 8.75 && sceneT < 9.3);
     drawBox(744, 234, 208, 72, "rgba(0,0,0,0.92)", starHighlight ? "#2CE8F5" : "#FFB000", 2.5);
     ctx.font = `10px ${fontFamily}`;
     ctx.textAlign = "center";
@@ -2660,25 +2747,58 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
     drawStars(cbStars, 293, "#2CE8F5");
   }
 
-  // 4. Right-Side 5-Rung Round Ladder
+  // 4. Right-Side Mode/Round Ladder
   if (layerVisibility.ladder) {
     const lx = 762;
     const ly = 470;
     const lw = 190;
-    drawBox(lx, ly, lw, 208, "rgba(0,0,0,0.88)", "#2B4263", 2.5);
+    const stages = isRoseLife
+      ? [
+          { label: "01 HOOK", col: "#FF4D33", bg: "#240905" },
+          { label: "02 PLANT", col: "#FFB000", bg: "#1F1704" },
+          { label: "03 WATER", col: "#2CE8F5", bg: "#061D24" },
+          { label: "04 45° CUT", col: "#FFB000", bg: "#1F1704" },
+          { label: "05 REGROW", col: "#2CE8F5", bg: "#061D24" },
+        ]
+      : isOstrichEgg
+        ? [
+            { label: "01 HOOK", col: "#FF4D33", bg: "#240905" },
+            { label: "02 WILD", col: "#FFB000", bg: "#1F1704" },
+            { label: "03 DRILL", col: "#2CE8F5", bg: "#061D24" },
+            { label: "04 24 EGGS", col: "#FFB000", bg: "#1F1704" },
+          ]
+        : isPolarBear
+          ? [
+              { label: "ACTIVE", col: "#2CE8F5", bg: "#061D24" },
+              { label: "SNOW DEN", col: "#FF4D33", bg: "#240905" },
+              { label: "FUR+4\"FAT", col: "#FFB000", bg: "#1F1704" },
+              { label: "PAW GRIP", col: "#2CE8F5", bg: "#061D24" },
+            ]
+          : [
+              { label: "R1 POWER", col: "#FFB000", bg: "#1F1704" },
+              { label: "R2 WEIGHT", col: "#FF4D33", bg: "#240905" },
+              { label: "R3 MILEAGE", col: "#2CE8F5", bg: "#061D24" },
+              { label: "R4 TECH", col: "#2CE8F5", bg: "#061D24" },
+              { label: "R5 PRICE", col: "#FFB000", bg: "#1F1704" },
+            ];
+    const boxH = 56 + stages.length * 29;
+    drawBox(lx, ly, lw, boxH, "rgba(0,0,0,0.88)", "#2B4263", 2.5);
     ctx.fillStyle = "#8CA3BA";
     ctx.font = `11px ${fontFamily}`;
     ctx.textAlign = "center";
-    ctx.fillText("ROUND", lx + lw / 2, ly + 18);
+    ctx.fillText(isCustomScene ? "STAGE" : "ROUND", lx + lw / 2, ly + 18);
 
-    const stages = [
-      { label: "R1 POWER", col: "#FFB000", bg: "#1F1704" },
-      { label: "R2 WEIGHT", col: "#FF4D33", bg: "#240905" },
-      { label: "R3 MILEAGE", col: "#2CE8F5", bg: "#061D24" },
-      { label: "R4 TECH", col: "#2CE8F5", bg: "#061D24" },
-      { label: "R5 PRICE", col: "#FFB000", bg: "#1F1704" },
-    ];
-    const activeStage = isPower ? 0 : isWeight ? 1 : isMileage ? 2 : isTech ? 3 : isPrice ? 4 : -1;
+    let activeStage = -1;
+    if (isRoseLife) {
+      activeStage = sceneT < 3.5 ? 0 : sceneT < 7.5 ? 1 : sceneT < 11.5 ? 2 : sceneT < 15.5 ? 3 : 4;
+    } else if (isOstrichEgg) {
+      activeStage = sceneT < 3.0 ? 0 : sceneT < 7.0 ? 1 : sceneT < 11.0 ? 2 : 3;
+    } else if (isPolarBear) {
+      activeStage = sceneT >= 2.0 && sceneT < 3.25 ? 1 : sceneT >= 4.5 && sceneT < 7.5 ? 2 : sceneT >= 7.5 && sceneT < 9.5 ? 3 : 0;
+    } else {
+      activeStage = isPower ? 0 : isWeight ? 1 : isMileage ? 2 : isTech ? 3 : isPrice ? 4 : -1;
+    }
+
     for (let i = 0; i < stages.length; i++) {
       const ry = ly + 34 + i * 29;
       const on = i === activeStage;
@@ -2694,7 +2814,7 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
     ctx.fillStyle = "#FFB000";
     ctx.font = `11px ${fontFamily}`;
     ctx.textAlign = "center";
-    ctx.fillText(`BEAT ${String(beatNum1).padStart(2, "0")}`, lx + lw / 2, ly + 192);
+    ctx.fillText(`BEAT ${String(beatNum1).padStart(2, "0")}`, lx + lw / 2, ly + boxH - 14);
   }
 
   // 5. On-Screen Text Pop Chips
@@ -2773,7 +2893,9 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
       ? polarBearScene.anchorMap
       : isOstrichEgg
         ? ostrichEggScene.anchorMap
-        : ANCHOR_MAP;
+        : isRoseLife
+          ? roseLifeScene.anchorMap
+          : ANCHOR_MAP;
     const anchorObj = activeAnchorMap[activeCallout.anchorKey] || activeAnchorMap.reBike || Object.values(activeAnchorMap)[0];
       anchorObj.getWorldPosition(projVec);
       projVec.project(camera);
@@ -2827,15 +2949,18 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   }
 
   // 9. Beat Pulse Dot
+  const beatFrac = clampedT / BEAT_SEC - beatIdx0;
+  const beatPulse = beatFrac < 0.24 ? 1 - beatFrac / 0.24 : 0;
   drawBox(70, 1554, 12, 12, beatPulse > 0.35 ? "#FFB000" : "#1C2A40", "#FFFFFF", 1.5);
-
-  ctx.restore();
+  } finally {
+    ctx.restore();
+  }
 }
 
 function finishRenderUI() {
   isRenderingVideo = false;
   if (renderTimerId !== null) {
-    clearInterval(renderTimerId);
+    clearTimeout(renderTimerId);
     renderTimerId = null;
   }
   renderOverlay.hidden = true;
@@ -2881,7 +3006,7 @@ async function startVideoRender() {
   renderOverlay.hidden = false;
   renderStatus.textContent = `RENDERING ${preset.label} (${preset.w}×${preset.h})...`;
   renderBarFill.style.width = "0%";
-  renderMeta.textContent = "0.00s / 10.00s";
+  renderMeta.textContent = `0.00s / ${DURATION.toFixed(2)}s`;
 
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = preset.w;
@@ -2931,19 +3056,25 @@ async function startVideoRender() {
   let frame = 0;
 
   const paintFrameAt = (tSec) => {
-    currentTime = Math.min(DURATION - 0.001, tSec);
+    currentTime = Math.min(DURATION - 0.001, Math.max(0, tSec));
+    renderer.setPixelRatio(1);
+    if (camera.aspect !== STAGE_W / STAGE_H) {
+      camera.aspect = STAGE_W / STAGE_H;
+      camera.updateProjectionMatrix();
+    }
     updateSceneAtTime(currentTime, audioEnabled && !audioUserMuted);
     composer.render();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, preset.w, preset.h);
-    ctx.drawImage(canvas, 0, 0, preset.w, preset.h);
+    ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, preset.w, preset.h);
     drawHudToExportCanvas(ctx, preset.w, preset.h, currentTime);
   };
 
   paintFrameAt(0);
   recorder.start(250);
 
-  renderTimerId = setInterval(() => {
+  const stepNextFrame = () => {
     if (!isRenderingVideo) return;
     frame += 1;
     const tSec = frame / fps;
@@ -2952,13 +3083,15 @@ async function startVideoRender() {
     renderMeta.textContent = `${Math.min(DURATION, tSec).toFixed(2)}s / ${DURATION.toFixed(2)}s`;
 
     if (frame >= totalFrames) {
-      clearInterval(renderTimerId);
       renderTimerId = null;
       if (recorder.state !== "inactive") recorder.stop();
       return;
     }
     paintFrameAt(tSec);
-  }, 1000 / fps);
+    renderTimerId = setTimeout(stepNextFrame, 1000 / fps);
+  };
+
+  renderTimerId = setTimeout(stepNextFrame, 1000 / fps);
 }
 
 renderBtn.addEventListener("click", startVideoRender);
@@ -3325,7 +3458,9 @@ function applyProjectData(rawProj) {
       ? "polar-bear-survival"
       : proj.scene?.id === "ostrich-egg"
         ? "ostrich-egg"
-        : "classic-350-vs-cb350";
+        : proj.scene?.id === "rose-life"
+          ? "rose-life"
+          : "classic-350-vs-cb350";
   DURATION = Number(proj.duration || 10.0);
   renderBeatTicks();
 

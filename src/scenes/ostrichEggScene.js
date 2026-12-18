@@ -340,24 +340,15 @@ export function createOstrichEggScene({
 
   function getCameraPose(t) {
     if (t < 3.0) {
-      return { pos: [0.12, 1.55, 7.6], target: [0.10, 0.62, 0.0], fov: 26 };
-    }
-    if (t < 5.0) {
-      return { pos: [0.15, 2.05, 9.6], target: [0.12, 0.68, 0.0], fov: 26 };
+      return { pos: [0.12, 1.85, 8.6], target: [0.10, 0.62, 0.0], fov: 26 };
     }
     if (t < 7.0) {
-      const z = THREE.MathUtils.clamp((t - 5.0) / 0.4, 0, 1);
-      const e = 1 - Math.pow(1 - z, 3);
-      return {
-        pos: [THREE.MathUtils.lerp(0.15, 0.55, e), THREE.MathUtils.lerp(2.05, 1.65, e), THREE.MathUtils.lerp(9.6, 7.5, e)],
-        target: [THREE.MathUtils.lerp(0.12, 0.50, e), THREE.MathUtils.lerp(0.68, 0.46, e), 0.15],
-        fov: 26,
-      };
+      return { pos: [0.15, 2.05, 9.4], target: [0.12, 0.68, 0.0], fov: 26 };
     }
     if (t < 11.0) {
-      return { pos: [0.12, 2.15, 8.8], target: [0.12, 0.52, 0.0], fov: 26 };
+      return { pos: [0.12, 2.10, 8.8], target: [0.12, 0.52, 0.0], fov: 26 };
     }
-    return { pos: [0.12, 1.95, 8.2], target: [0.12, 0.48, 0.0], fov: 26 };
+    return { pos: [0.12, 1.95, 8.6], target: [0.12, 0.48, 0.0], fov: 26 };
   }
 
   // ==========================================================================
