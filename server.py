@@ -222,21 +222,26 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
 
         if parsed.path == "/api/projects/list":
             items = []
-            for fp in sorted(PROJECTS_DIR.glob("*.pixeldance.json")):
-                try:
-                    data = json.loads(fp.read_text(encoding="utf-8"))
-                    slug = fp.name.removesuffix(".pixeldance.json")
-                    items.append(
-                        {
-                            "id": slug,
-                            "name": str(data.get("name") or slug),
-                            "topicBanner": str(data.get("topicBanner") or ""),
-                            "updatedAt": str(data.get("updatedAt") or ""),
-                            "file": f"projects/{fp.name}",
-                        }
-                    )
-                except Exception:
-                    continue
+            seen_ids = set()
+            for pattern, ext in [("*.pdpv", ".pdpv"), ("*.pixeldance.json", ".pixeldance.json")]:
+                for fp in sorted(PROJECTS_DIR.glob(pattern)):
+                    slug = fp.name.removesuffix(ext)
+                    if slug in seen_ids:
+                        continue
+                    try:
+                        data = json.loads(fp.read_text(encoding="utf-8"))
+                        seen_ids.add(slug)
+                        items.append(
+                            {
+                                "id": slug,
+                                "name": str(data.get("name") or slug),
+                                "topicBanner": str(data.get("topicBanner") or ""),
+                                "updatedAt": str(data.get("updatedAt") or ""),
+                                "file": f"projects/{fp.name}",
+                            }
+                        )
+                    except Exception:
+                        continue
             items.sort(key=lambda x: x["updatedAt"], reverse=True)
             self._send_json(200, {"ok": True, "projects": items})
             return
@@ -247,7 +252,9 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
             if not SLUG_RE.match(slug):
                 self._send_json(400, {"ok": False, "error": "Invalid project id."})
                 return
-            fp = (PROJECTS_DIR / f"{slug}.pixeldance.json").resolve()
+            fp = (PROJECTS_DIR / f"{slug}.pdpv").resolve()
+            if not fp.is_file():
+                fp = (PROJECTS_DIR / f"{slug}.pixeldance.json").resolve()
             if fp.parent != PROJECTS_DIR or not fp.is_file():
                 self._send_json(404, {"ok": False, "error": "Project file not found."})
                 return
@@ -393,7 +400,7 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
             now_iso = datetime.now(timezone.utc).isoformat()
             proj["id"] = slug
             proj["updatedAt"] = now_iso
-            fp = (PROJECTS_DIR / f"{slug}.pixeldance.json").resolve()
+            fp = (PROJECTS_DIR / f"{slug}.pdpv").resolve()
             if fp.parent != PROJECTS_DIR:
                 self._send_json(403, {"ok": False, "error": "Forbidden path."})
                 return

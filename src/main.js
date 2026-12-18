@@ -3,6 +3,12 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPixelatedPass } from "three/addons/postprocessing/RenderPixelatedPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import {
+  DEFAULT_SCENE_METADATA,
+  PDPV_SCHEMA,
+  slugifyProjectName,
+  validatePdpvProject,
+} from "./pdpv.js";
 
 // ============================================================================
 // Constants & Deterministic 120 BPM Master Timeline (0.0s - 10.0s, Beats 1-20)
@@ -1852,23 +1858,33 @@ function updateSceneAtTime(t, triggerAudio = false) {
   const popCue = layerVisibility.pop
     ? POP_CUES.find((c) => clampedT >= c.start && clampedT < c.end)
     : null;
-  if (popCue) {
-    headlinePopEl.innerHTML = popCue.chips
-      .map((ch) => `<div class="pop-chip ${ch.cls}">${ch.text}</div>`)
-      .join("");
+  if (popCue && Array.isArray(popCue.chips)) {
+    const SAFE_CHIP_CLASSES = new Set(["", "is-coral", "is-black", "is-cyan"]);
+    const nodes = popCue.chips.map((ch) => {
+      const div = document.createElement("div");
+      const rawCls = String(ch?.cls || "").trim();
+      div.className = SAFE_CHIP_CLASSES.has(rawCls) && rawCls ? `pop-chip ${rawCls}` : "pop-chip";
+      div.textContent = String(ch?.text ?? "");
+      return div;
+    });
+    headlinePopEl.replaceChildren(...nodes);
   } else {
-    headlinePopEl.innerHTML = "";
+    headlinePopEl.replaceChildren();
   }
 
   const voCue = layerVisibility.captions
     ? VOICEOVER_CUES.find((c) => clampedT >= c.start && clampedT < c.end)
     : null;
-  if (voCue) {
-    voCaptionEl.innerHTML = voCue.lines
-      .map((line) => `<span class="vo-line">${line}</span>`)
-      .join("");
+  if (voCue && Array.isArray(voCue.lines)) {
+    const lineNodes = voCue.lines.map((line) => {
+      const span = document.createElement("span");
+      span.className = "vo-line";
+      span.textContent = String(line ?? "");
+      return span;
+    });
+    voCaptionEl.replaceChildren(...lineNodes);
   } else {
-    voCaptionEl.innerHTML = "";
+    voCaptionEl.replaceChildren();
   }
 
   const activeCallout = layerVisibility.callout
@@ -1880,9 +1896,10 @@ function updateSceneAtTime(t, triggerAudio = false) {
     const lineProgress = THREE.MathUtils.clamp(localElapsed / 0.15, 0, 1);
     const easeLine = 1 - Math.pow(1 - lineProgress, 3);
 
-    const visibleTitle = activeCallout.title.slice(
+    const rawTitle = String(activeCallout.title || "");
+    const visibleTitle = rawTitle.slice(
       0,
-      Math.max(1, Math.floor(activeCallout.title.length * typeProgress)),
+      Math.max(1, Math.floor(rawTitle.length * typeProgress)),
     );
 
     const anchorObj = ANCHOR_MAP[activeCallout.anchorKey] || anchorWalkBear;
@@ -1891,25 +1908,53 @@ function updateSceneAtTime(t, triggerAudio = false) {
     const ax = (projVec.x * 0.5 + 0.5) * STAGE_W;
     const ay = (-projVec.y * 0.5 + 0.5) * STAGE_H;
 
-    const bx = activeCallout.boxX;
-    const by = activeCallout.boxY;
+    const bx = Number(activeCallout.boxX) || 540;
+    const by = Number(activeCallout.boxY) || 1280;
     const lx = THREE.MathUtils.lerp(ax, bx, easeLine);
     const ly = THREE.MathUtils.lerp(ay, by, easeLine);
 
-    calloutLayer.innerHTML = `
-      <div class="callout-box ${activeCallout.accent}" style="left:${(bx / STAGE_W) * 100}%; top:${(by / STAGE_H) * 100}%;">
-        <div class="callout-title">${visibleTitle}</div>
-        <div class="callout-sub">${activeCallout.sub}</div>
-      </div>
-    `;
+    const SAFE_ACCENTS = new Set(["accent-cyan", "accent-coral", "accent-amber"]);
+    const rawAccent = String(activeCallout.accent || "").trim();
+    const accentCls = SAFE_ACCENTS.has(rawAccent) ? rawAccent : "accent-cyan";
 
-    leaderSvg.innerHTML = `
-      <line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="#FFFFFF" stroke-width="3" />
-      <rect x="${(ax - 7).toFixed(1)}" y="${(ay - 7).toFixed(1)}" width="14" height="14" fill="#000000" stroke="#FFB000" stroke-width="3" />
-    `;
+    const box = document.createElement("div");
+    box.className = `callout-box ${accentCls}`;
+    box.style.left = `${(bx / STAGE_W) * 100}%`;
+    box.style.top = `${(by / STAGE_H) * 100}%`;
+
+    const titleEl = document.createElement("div");
+    titleEl.className = "callout-title";
+    titleEl.textContent = visibleTitle;
+
+    const subEl = document.createElement("div");
+    subEl.className = "callout-sub";
+    subEl.textContent = String(activeCallout.sub || "");
+
+    box.append(titleEl, subEl);
+    calloutLayer.replaceChildren(box);
+
+    const svgNs = "http://www.w3.org/2000/svg";
+    const line = document.createElementNS(svgNs, "line");
+    line.setAttribute("x1", ax.toFixed(1));
+    line.setAttribute("y1", ay.toFixed(1));
+    line.setAttribute("x2", lx.toFixed(1));
+    line.setAttribute("y2", ly.toFixed(1));
+    line.setAttribute("stroke", "#FFFFFF");
+    line.setAttribute("stroke-width", "3");
+
+    const anchorRect = document.createElementNS(svgNs, "rect");
+    anchorRect.setAttribute("x", (ax - 7).toFixed(1));
+    anchorRect.setAttribute("y", (ay - 7).toFixed(1));
+    anchorRect.setAttribute("width", "14");
+    anchorRect.setAttribute("height", "14");
+    anchorRect.setAttribute("fill", "#000000");
+    anchorRect.setAttribute("stroke", "#FFB000");
+    anchorRect.setAttribute("stroke-width", "3");
+
+    leaderSvg.replaceChildren(line, anchorRect);
   } else {
-    calloutLayer.innerHTML = "";
-    leaderSvg.innerHTML = "";
+    calloutLayer.replaceChildren();
+    leaderSvg.replaceChildren();
   }
 
   scrubSlider.value = clampedT.toFixed(2);
@@ -1973,7 +2018,7 @@ audioBtn.addEventListener("click", () => {
   } else if (audioCtx && audioCtx.state === "running") {
     audioCtx.suspend();
   }
-  audioBtn.querySelector("span:last-child").textContent = audioEnabled ? "SFX ON" : "SFX OFF";
+  audioBtn.querySelector("span:last-child").textContent = audioEnabled ? "SFX" : "MUTE";
   audioBtn.classList.toggle("is-active", audioEnabled);
   scheduleAutosave();
 });
@@ -2461,70 +2506,14 @@ const toggleChatBtn = document.getElementById("toggle-chat-btn");
 const agHideBtn = document.getElementById("ag-hide-btn");
 const agOpenAppBtn = document.getElementById("ag-open-app-btn");
 const agStatusDot = document.getElementById("ag-status-dot");
-const agModeBtns = Array.from(document.querySelectorAll(".ag-mode-btn"));
 const agModelSelect = document.getElementById("ag-model-select");
-const agChips = Array.from(document.querySelectorAll(".ag-chip"));
 const agChatLog = document.getElementById("ag-chat-log");
 const agTopicInput = document.getElementById("ag-topic-input");
-const agRedirectChk = document.getElementById("ag-redirect-chk");
-const agAutoreloadChk = document.getElementById("ag-autoreload-chk");
 const agStartBtn = document.getElementById("ag-start-btn");
-const agReloadBtn = document.getElementById("ag-reload-btn");
 const agCurrentModelEl = document.getElementById("ag-current-model");
-const agDispatchBadgeEl = document.getElementById("ag-dispatch-badge");
-const agModelListEl = document.getElementById("ag-model-list");
-const agQuotaTasksEl = document.getElementById("ag-quota-tasks");
 const agQuotaNoteEl = document.getElementById("ag-quota-note");
 
-let agMode = "new_topic";
 let agPollTimer = null;
-let selectedCatalogId = "neon";
-
-function syncDispatchBadge() {
-  const val = agModelSelect.value;
-  agDispatchBadgeEl.textContent =
-    val === "flash_lite" ? "FLASH LITE" : val.toUpperCase();
-}
-
-function renderModelCatalog(models) {
-  if (!Array.isArray(models) || !models.length) return;
-  agModelListEl.replaceChildren();
-  for (const m of models) {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = `ag-model-item${m.id === selectedCatalogId ? " selected" : ""}`;
-
-    const top = document.createElement("div");
-    top.className = "ag-model-top";
-
-    const nameEl = document.createElement("span");
-    nameEl.className = "ag-model-name";
-    nameEl.textContent = String(m.name || "");
-
-    const tagEl = document.createElement("span");
-    tagEl.className = `ag-model-tag ${m.current ? "is-current" : ""}`;
-    tagEl.textContent = m.current ? "CURRENT" : String(m.dispatch || "").toUpperCase();
-
-    top.append(nameEl, tagEl);
-
-    const descEl = document.createElement("div");
-    descEl.className = "ag-model-desc";
-    descEl.textContent = `${m.tier || ""} · ${m.role || ""}`;
-
-    item.append(top, descEl);
-    item.addEventListener("click", () => {
-      selectedCatalogId = m.id;
-      agModelSelect.value = m.dispatch;
-      syncDispatchBadge();
-      renderModelCatalog(models);
-    });
-    agModelListEl.appendChild(item);
-  }
-}
-
-agModelSelect.addEventListener("change", () => {
-  syncDispatchBadge();
-});
 
 function appendChatMessage({ kind = "agent", role = "ANTIGRAVITY", text = "", meta = "" }) {
   const card = document.createElement("div");
@@ -2559,16 +2548,10 @@ async function checkAntigravityHealth() {
     if (data.currentModel) {
       agCurrentModelEl.textContent = data.currentModel;
     }
-    if (Array.isArray(data.models)) {
-      renderModelCatalog(data.models);
-    }
     if (data.quota) {
       const running = data.quota.runningTasks ?? 0;
       const total = data.quota.projectConversations ?? 0;
-      agQuotaTasksEl.textContent = `${running} running · ${total} in project`;
-      if (data.quota.note) {
-        agQuotaNoteEl.textContent = data.quota.note;
-      }
+      agQuotaNoteEl.textContent = `${running} active · ${total} workspace tasks`;
     }
     if (data.connected) {
       agStatusDot.classList.add("online");
@@ -2580,11 +2563,9 @@ async function checkAntigravityHealth() {
   } catch {
     agStatusDot.classList.remove("online");
     agStatusDot.title = "Start server.py to enable Antigravity IDE chat";
-    agQuotaTasksEl.textContent = "Server offline";
+    agQuotaNoteEl.textContent = "Server offline (run server.py)";
   }
 }
-
-syncDispatchBadge();
 
 function stopAgPolling() {
   if (agPollTimer !== null) {
@@ -2619,12 +2600,11 @@ function pollConversationStatus(convId, statusMsg, startedAtMs) {
         agStartBtn.textContent = "START ▶";
         statusMsg.textEl.textContent = conv.summary
           ? `Done: ${conv.summary}`
-          : "Finished! Updated files are ready.";
+          : "Finished! Reloading stage...";
         if (statusMsg.metaEl) {
           statusMsg.metaEl.textContent = `ID: ${conv.id.slice(0, 8)} · ${conv.runState} · ${elapsedSec}s`;
         }
-        if (agAutoreloadChk.checked && !isRenderingVideo) {
-          statusMsg.textEl.textContent += " Reloading stage...";
+        if (!isRenderingVideo) {
           setTimeout(() => window.location.reload(), 1200);
         }
       }
@@ -2648,7 +2628,7 @@ async function startAntigravityJob() {
 
   appendChatMessage({
     kind: "user",
-    role: agMode === "new_topic" ? "YOU · NEW TOPIC" : "YOU · EDIT SCENE",
+    role: "YOU",
     text: topic,
   });
 
@@ -2668,9 +2648,9 @@ async function startAntigravityJob() {
       },
       body: JSON.stringify({
         topic,
-        mode: agMode,
+        mode: "new_topic",
         model: agModelSelect.value,
-        redirectApp: agRedirectChk.checked,
+        redirectApp: true,
       }),
     });
     const data = await resp.json();
@@ -2700,26 +2680,6 @@ async function startAntigravityJob() {
   }
 }
 
-for (const btn of agModeBtns) {
-  btn.addEventListener("click", () => {
-    agMode = btn.dataset.agMode || "new_topic";
-    for (const b of agModeBtns) {
-      b.classList.toggle("is-active", b === btn);
-    }
-    agTopicInput.placeholder =
-      agMode === "new_topic"
-        ? "Paste any topic (e.g. 'How lightning forms') to rebuild the 10s reel..."
-        : "Describe an edit to the current scene (e.g. 'Make the blubber glow brighter')...";
-  });
-}
-
-for (const chip of agChips) {
-  chip.addEventListener("click", () => {
-    agTopicInput.value = chip.dataset.topic || "";
-    agTopicInput.focus();
-  });
-}
-
 agStartBtn.addEventListener("click", startAntigravityJob);
 agTopicInput.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -2739,8 +2699,6 @@ agOpenAppBtn.addEventListener("click", async () => {
   }
 });
 
-agReloadBtn.addEventListener("click", () => window.location.reload());
-
 function setChatVisible(visible) {
   agChatPanel.hidden = !visible;
   toggleChatBtn.classList.toggle("is-active", visible);
@@ -2751,7 +2709,7 @@ agHideBtn.addEventListener("click", () => setChatVisible(false));
 checkAntigravityHealth();
 
 // ============================================================================
-// Project Menu, Disk + Local Autosave & Code File Editor (.pixeldance.json)
+// Project (.pdpv) Open, Play, Autosave & Source Inspector
 // ============================================================================
 const LS_PROJECTS_KEY = "pixeldance_projects_v1";
 const LS_ACTIVE_ID_KEY = "pixeldance_active_project_v1";
@@ -2794,8 +2752,8 @@ const newProjectForm = document.getElementById("new-project-form");
 const newProjectNameInput = document.getElementById("new-project-name");
 const createProjectConfirmBtn = document.getElementById("create-project-confirm");
 const createProjectCancelBtn = document.getElementById("create-project-cancel");
-const saveProjectBtn = document.getElementById("save-project-btn");
-const autosaveBtn = document.getElementById("autosave-btn");
+const openPdpvBtn = document.getElementById("open-pdpv-btn");
+const openPdpvInput = document.getElementById("open-pdpv-input");
 const autosaveBadgeEl = document.getElementById("autosave-badge");
 const openCodeBtn = document.getElementById("open-code-btn");
 const saveFileBtn = document.getElementById("save-file-btn");
@@ -2812,27 +2770,19 @@ const codeApplyBtn = document.getElementById("code-apply-btn");
 const codeCloseBtn = document.getElementById("code-close-btn");
 const codeCancelBtn = document.getElementById("code-cancel-btn");
 
-let autosaveEnabled = true;
 let autosaveTimerId = null;
 let knownProjects = [];
-
-function slugifyProjectName(name) {
-  const cleaned = String(name || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-  return cleaned || `reel-${Date.now().toString(36)}`;
-}
+let activeSceneMeta = structuredClone(DEFAULT_SCENE_METADATA);
 
 function serializeActiveProject() {
   return {
-    schema: "pixeldance.reel.v1",
+    schema: PDPV_SCHEMA,
     id: activeProjectId,
     name: activeProjectName,
     bpm: BPM,
     duration: DURATION,
     topicBanner: activeTopicBanner,
+    scene: structuredClone(activeSceneMeta),
     updatedAt: new Date().toISOString(),
     settings: {
       audioEnabled,
@@ -2868,17 +2818,18 @@ function writeLocalStoreProject(proj) {
   }
 }
 
-function applyProjectData(proj) {
-  if (!proj || typeof proj !== "object") return;
-  activeProjectId = slugifyProjectName(proj.id || proj.name || "polar-bear-survival");
-  activeProjectName = String(proj.name || activeProjectId);
-  activeTopicBanner = String(proj.topicBanner || activeProjectName.toUpperCase()).slice(0, 48);
+function applyProjectData(rawProj) {
+  const proj = validatePdpvProject(rawProj);
+  activeProjectId = proj.id;
+  activeProjectName = proj.name;
+  activeTopicBanner = proj.topicBanner;
+  activeSceneMeta = structuredClone(proj.scene);
 
   const st = proj.settings || {};
   if (typeof st.audioEnabled === "boolean") {
     audioEnabled = st.audioEnabled;
     audioUserMuted = !audioEnabled;
-    audioBtn.querySelector("span:last-child").textContent = audioEnabled ? "SFX ON" : "SFX OFF";
+    audioBtn.querySelector("span:last-child").textContent = audioEnabled ? "SFX" : "MUTE";
     audioBtn.classList.toggle("is-active", audioEnabled);
   }
   if (st.renderResolution && RENDER_PRESETS[st.renderResolution]) {
@@ -2900,13 +2851,13 @@ function applyProjectData(proj) {
     syncLayerButtons();
   }
 
-  const sb = proj.storyboard || {};
-  if (Array.isArray(sb.voiceoverCues)) VOICEOVER_CUES = structuredClone(sb.voiceoverCues);
-  if (Array.isArray(sb.popCues)) POP_CUES = structuredClone(sb.popCues);
-  if (Array.isArray(sb.calloutCues)) CALLOUT_CUES = structuredClone(sb.calloutCues);
+  VOICEOVER_CUES = structuredClone(proj.storyboard.voiceoverCues);
+  POP_CUES = structuredClone(proj.storyboard.popCues);
+  CALLOUT_CUES = structuredClone(proj.storyboard.calloutCues);
 
-  projectFilePathEl.textContent = `projects/${activeProjectId}.pixeldance.json`;
+  projectFilePathEl.textContent = `projects/${activeProjectId}.pdpv`;
   updateSceneAtTime(currentTime, false);
+  return proj;
 }
 
 function renderProjectDropdown() {
@@ -2953,8 +2904,7 @@ async function saveActiveProject() {
     const data = await resp.json();
     if (resp.ok && data.ok) {
       projectFilePathEl.textContent = data.file;
-      const hhmmss = new Date().toTimeString().slice(0, 8);
-      autosaveBadgeEl.textContent = `SAVED ${hhmmss}`;
+      autosaveBadgeEl.textContent = "SAVED .PDPV";
       return;
     }
   } catch {
@@ -2964,19 +2914,15 @@ async function saveActiveProject() {
 }
 
 scheduleAutosave = () => {
-  if (!autosaveEnabled) {
-    autosaveBadgeEl.textContent = "UNSAVED";
-    return;
-  }
   if (autosaveTimerId !== null) clearTimeout(autosaveTimerId);
-  autosaveBadgeEl.textContent = "PENDING...";
+  autosaveBadgeEl.textContent = "AUTOSAVING...";
   autosaveTimerId = setTimeout(() => {
     autosaveTimerId = null;
     saveActiveProject();
   }, 450);
 };
 
-async function switchProjectById(slug) {
+async function switchProjectById(slug, autoPlay = false) {
   if (!slug) return;
   try {
     const resp = await fetch(`/api/projects/load?id=${encodeURIComponent(slug)}`);
@@ -2986,7 +2932,14 @@ async function switchProjectById(slug) {
         applyProjectData(data.project);
         writeLocalStoreProject(data.project);
         renderProjectDropdown();
-        autosaveBadgeEl.textContent = "LOADED";
+        if (autoPlay) {
+          currentTime = 0;
+          isPlaying = true;
+          playBtn.textContent = "PAUSE";
+          autosaveBadgeEl.textContent = "PLAYING .PDPV";
+        } else {
+          autosaveBadgeEl.textContent = "LOADED";
+        }
         return;
       }
     }
@@ -2997,22 +2950,34 @@ async function switchProjectById(slug) {
   if (localAll[slug]) {
     applyProjectData(localAll[slug]);
     renderProjectDropdown();
-    autosaveBadgeEl.textContent = "LOADED";
+    autosaveBadgeEl.textContent = autoPlay ? "PLAYING .PDPV" : "LOADED";
   }
 }
 
-function downloadProjectFile(ext = "json") {
+async function openAndPlayPdpvObject(rawObj) {
+  const normalized = applyProjectData(rawObj);
+  currentTime = 0;
+  isPlaying = true;
+  playBtn.textContent = "PAUSE";
+  updateSceneAtTime(0, false);
+  composer.render();
+  await saveActiveProject();
+  autosaveBadgeEl.textContent = "PLAYING .PDPV";
+  return normalized;
+}
+
+function downloadProjectFile(ext = "pdpv") {
   const proj = serializeActiveProject();
   let content = JSON.stringify(proj, null, 2) + "\n";
   let mime = "application/json;charset=utf-8";
-  let filename = `${proj.id}.pixeldance.json`;
+  let filename = `${proj.id}.pdpv`;
 
   if (ext === "js") {
     content =
-      `// PIXELDANCE 120 BPM Reel Project File\n` +
+      `// PIXELDANCE 120 BPM .pdpv Project Module\n` +
       `export const PIXELDANCE_PROJECT = ${JSON.stringify(proj, null, 2)};\n`;
     mime = "text/javascript;charset=utf-8";
-    filename = `${proj.id}.pixeldance.js`;
+    filename = `${proj.id}.pdpv.js`;
   }
 
   const blob = new Blob([content], { type: mime });
@@ -3028,7 +2993,7 @@ function downloadProjectFile(ext = "json") {
 
 function openCodeModal() {
   const proj = serializeActiveProject();
-  codeModalTitleEl.textContent = `CODE FILE · ${proj.id}.pixeldance.json`;
+  codeModalTitleEl.textContent = `PDPV FILE · ${proj.id}.pdpv`;
   codeEditorEl.value = JSON.stringify(proj, null, 2);
   codeErrorEl.hidden = true;
   codeModalEl.hidden = false;
@@ -3040,7 +3005,7 @@ function closeCodeModal() {
 }
 
 projectSelectEl.addEventListener("change", (e) => {
-  switchProjectById(e.target.value);
+  switchProjectById(e.target.value, true);
 });
 
 newProjectBtn.addEventListener("click", () => {
@@ -3080,20 +3045,33 @@ newProjectNameInput.addEventListener("keydown", (e) => {
   }
 });
 
-saveProjectBtn.addEventListener("click", saveActiveProject);
-saveFileBtn.addEventListener("click", () => downloadProjectFile("json"));
-openCodeBtn.addEventListener("click", openCodeModal);
+if (openPdpvBtn && openPdpvInput) {
+  openPdpvBtn.addEventListener("click", () => {
+    openPdpvInput.value = "";
+    openPdpvInput.click();
+  });
+  openPdpvInput.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      await openAndPlayPdpvObject(parsed);
+    } catch (err) {
+      autosaveBadgeEl.textContent = "INVALID .PDPV";
+      openCodeModal();
+      codeErrorEl.textContent = `Could not open ${file.name}: ${err.message}`;
+      codeErrorEl.hidden = false;
+    }
+  });
+}
 
-autosaveBtn.addEventListener("click", () => {
-  autosaveEnabled = !autosaveEnabled;
-  autosaveBtn.classList.toggle("is-active", autosaveEnabled);
-  autosaveBadgeEl.textContent = autosaveEnabled ? "AUTOSAVE ON" : "AUTOSAVE OFF";
-  if (autosaveEnabled) saveActiveProject();
-});
+saveFileBtn.addEventListener("click", () => downloadProjectFile("pdpv"));
+openCodeBtn.addEventListener("click", openCodeModal);
 
 codeCloseBtn.addEventListener("click", closeCodeModal);
 codeCancelBtn.addEventListener("click", closeCodeModal);
-codeDlJsonBtn.addEventListener("click", () => downloadProjectFile("json"));
+codeDlJsonBtn.addEventListener("click", () => downloadProjectFile("pdpv"));
 codeDlJsBtn.addEventListener("click", () => downloadProjectFile("js"));
 
 codeCopyBtn.addEventListener("click", async () => {
@@ -3111,15 +3089,11 @@ codeCopyBtn.addEventListener("click", async () => {
 codeApplyBtn.addEventListener("click", async () => {
   try {
     const parsed = JSON.parse(codeEditorEl.value);
-    if (!parsed || typeof parsed !== "object") {
-      throw new Error("Root value must be a JSON object.");
-    }
     codeErrorEl.hidden = true;
-    applyProjectData(parsed);
-    await saveActiveProject();
+    await openAndPlayPdpvObject(parsed);
     closeCodeModal();
   } catch (err) {
-    codeErrorEl.textContent = `JSON Error: ${err.message}`;
+    codeErrorEl.textContent = `.pdpv Error: ${err.message}`;
     codeErrorEl.hidden = false;
   }
 });
@@ -3145,13 +3119,11 @@ async function initProjectMenu() {
     merged.set(id, { id, name: p.name || id, updatedAt: p.updatedAt || "" });
   }
 
-  let serverProjects = [];
   try {
     const resp = await fetch("/api/projects/list");
     const data = await resp.json();
     if (resp.ok && data.ok && Array.isArray(data.projects)) {
-      serverProjects = data.projects;
-      for (const p of serverProjects) {
+      for (const p of data.projects) {
         merged.set(p.id, p);
       }
     }
@@ -3171,9 +3143,9 @@ async function initProjectMenu() {
   if (knownProjects.length === 0) {
     await saveActiveProject();
   } else if (savedActiveId && merged.has(savedActiveId)) {
-    await switchProjectById(savedActiveId);
+    await switchProjectById(savedActiveId, false);
   } else {
-    await switchProjectById(knownProjects[0].id);
+    await switchProjectById(knownProjects[0].id, false);
   }
   renderProjectDropdown();
 }
@@ -3188,6 +3160,12 @@ window.__PIXEL_DEMO__ = {
     updateSceneAtTime(currentTime, false);
     composer.render();
     return currentTime;
+  },
+  loadPdpv(rawObj) {
+    return openAndPlayPdpvObject(rawObj);
+  },
+  getProject() {
+    return serializeActiveProject();
   },
   getState() {
     return {

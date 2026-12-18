@@ -154,27 +154,41 @@
       </footer>
       </div>
 
-      <!-- Column 2: Structured Setting Boxes (Brand + Stage/Export + Text Overlay Layers) -->
+      <!-- Column 2: Simplified Studio Settings (Project .pdpv + Render + Text Layers) -->
       <section id="settings-column" class="settings-column" aria-label="Studio Settings">
-        <!-- Brand Header Card -->
+        <!-- Brand Header & Stage Quick Toggles -->
         <div class="setting-card brand-card">
           <div class="cmy-dither-bar" aria-hidden="true"></div>
           <div class="brand-row">
             <img src="./assets/pixeldance-logo.png" alt="PIXELDANCE Logo" class="brand-logo" />
             <div class="brand-meta">
               <div class="brand-name">PIXELDANCE</div>
-              <div class="brand-sub">120 BPM 3D REELS STUDIO</div>
+              <div class="brand-sub">120 BPM · 9:16 STUDIO</div>
             </div>
             <button id="theme-btn" class="ctrl-btn mini-btn brand-theme-btn" type="button" title="Toggle Dark / Light Studio UI (D)">
               DARK UI
             </button>
           </div>
+          <div class="brand-toolbar">
+            <button id="audio-btn" class="ctrl-btn toggle-card is-active" type="button" title="Toggle 120 BPM Chiptune & SFX (M)">
+              <span class="status-led"></span><span>SFX</span>
+            </button>
+            <button id="clean-btn" class="ctrl-btn toggle-card" type="button" title="Clean Canvas Mode (H)">
+              <span class="status-led"></span><span>CLEAN</span>
+            </button>
+            <button id="safe-zone-btn" class="ctrl-btn toggle-card" type="button" title="Toggle Reels Safe Zone">
+              <span class="status-led"></span><span>SAFE</span>
+            </button>
+            <button id="toggle-chat-btn" class="ctrl-btn toggle-card is-active" type="button" title="Show/Hide Antigravity IDE">
+              <span class="status-led"></span><span>IDE</span>
+            </button>
+          </div>
         </div>
 
-        <!-- Project Menu & Code File Box -->
+        <!-- Project (.pdpv Video File) Box -->
         <div class="setting-card project-card">
           <div class="card-header">
-            <span class="card-title">PROJECT MENU</span>
+            <span class="card-title">PROJECT (.PDPV)</span>
             <span id="autosave-badge" class="card-badge">AUTOSAVE</span>
           </div>
 
@@ -203,77 +217,29 @@
             </div>
           </div>
 
-          <div class="card-grid-2">
-            <button id="save-project-btn" class="ctrl-btn toggle-card" type="button" title="Save Project Now (Cmd/Ctrl+S)">
-              <span class="status-led"></span><span>SAVE</span>
+          <div class="project-actions-3">
+            <input id="open-pdpv-input" type="file" accept=".pdpv,.json" hidden />
+            <button id="open-pdpv-btn" class="ctrl-btn mini-btn" type="button" title="Open & Play Local .pdpv Project Video File">
+              OPEN .PDPV
             </button>
-            <button id="autosave-btn" class="ctrl-btn toggle-card is-active" type="button" title="Toggle Automatic Disk + Local Save">
-              <span class="status-led"></span><span>AUTOSAVE</span>
+            <button id="save-file-btn" class="ctrl-btn mini-btn" type="button" title="Download Self-Contained .pdpv Project File (Cmd/Ctrl+S)">
+              SAVE .PDPV
             </button>
-            <button id="open-code-btn" class="ctrl-btn toggle-card" type="button" title="Inspect & Edit Reel Code File (.pixeldance.json)">
-              <span class="status-led"></span><span>CODE FILE</span>
-            </button>
-            <button id="save-file-btn" class="ctrl-btn toggle-card" type="button" title="Download Reel Code File (.pixeldance.json)">
-              <span class="status-led"></span><span>SAVE FILE</span>
+            <button id="open-code-btn" class="ctrl-btn mini-btn" type="button" title="Inspect / Edit .pdpv Source">
+              CODE
             </button>
           </div>
 
           <div id="project-file-path" class="project-file-path">
-            projects/polar-bear-survival.pixeldance.json
+            projects/polar-bear-survival.pdpv
           </div>
         </div>
 
-        <!-- Box 1: Stage & Video Render Settings -->
-        <div class="setting-card">
-          <div class="card-header">
-            <span class="card-title">STAGE &amp; AUDIO</span>
-            <span class="card-badge">120 BPM</span>
-          </div>
-          <div class="card-grid-2">
-            <button
-              id="audio-btn"
-              class="ctrl-btn toggle-card is-active"
-              type="button"
-              title="Toggle 120 BPM Musical Chiptune & SFX (M)"
-            >
-              <span class="status-led"></span>
-              <span>SFX ON</span>
-            </button>
-            <button
-              id="clean-btn"
-              class="ctrl-btn toggle-card"
-              type="button"
-              title="Toggle Clean Canvas Mode for Screen Recording (H)"
-            >
-              <span class="status-led"></span>
-              <span>CLEAN [H]</span>
-            </button>
-            <button
-              id="safe-zone-btn"
-              class="ctrl-btn toggle-card"
-              type="button"
-              title="Toggle Reels 996x1400 Safe Zone Guide"
-            >
-              <span class="status-led"></span>
-              <span>SAFE ZONE</span>
-            </button>
-            <button
-              id="toggle-chat-btn"
-              class="ctrl-btn toggle-card is-active"
-              type="button"
-              title="Show/Hide Antigravity Chat Panel"
-            >
-              <span class="status-led"></span>
-              <span>AG CHAT</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Box 2: Video Render / Export Box -->
+        <!-- Video Render / Export Box -->
         <div class="setting-card">
           <div class="card-header">
             <span class="card-title">VIDEO RENDER</span>
-            <span class="card-badge">9:16 MP4/WEBM</span>
+            <span class="card-badge">9:16 WEBM/MP4</span>
           </div>
           <div class="res-grid" role="radiogroup" aria-label="Render Resolution">
             <button class="ctrl-btn res-btn" data-res="720p" type="button">
@@ -299,7 +265,7 @@
           </button>
         </div>
 
-        <!-- Box 3: Individual Text & HUD Overlay Toggles -->
+        <!-- Individual Text & HUD Overlay Toggles (Preserved in full) -->
         <div class="setting-card">
           <div class="card-header">
             <span class="card-title">TEXT &amp; HUD LAYERS</span>
@@ -341,10 +307,9 @@
         </div>
       </section>
 
-      <!-- Column 3: Antigravity IDE Model/Quota Box + Live Topic Chat Box -->
+      <!-- Column 3: Unified Antigravity IDE Bridge -->
       <aside id="ag-chat-panel" class="ag-column" aria-label="Antigravity IDE Studio">
-        <!-- Box 4: Antigravity IDE Model List, Active Model & Quota -->
-        <div class="setting-card ag-model-card">
+        <div class="setting-card ag-unified-card">
           <div class="card-header">
             <div class="ag-title-wrap">
               <span id="ag-status-dot" class="ag-dot"></span>
@@ -358,111 +323,50 @@
             </div>
           </div>
 
-          <div class="sub-box ag-current-box">
+          <div class="sub-box ag-compact-meta">
             <div class="ag-kv-row">
-              <span class="ag-kv-key">ACTIVE</span>
               <span id="ag-current-model" class="ag-kv-val is-amber">Gemini 4 Hydrogen (High)</span>
+              <select id="ag-model-select" class="ctrl-select ag-model-select" aria-label="Antigravity Dispatch Model">
+                <option value="pro" selected>PRO (Neon)</option>
+                <option value="flash">Hydrogen</option>
+                <option value="flash_lite">Flash Lite</option>
+              </select>
             </div>
-            <div class="ag-kv-row">
-              <span class="ag-kv-key">DISPATCH</span>
-              <span id="ag-dispatch-badge" class="ag-kv-val is-cyan">PRO</span>
-            </div>
-          </div>
-
-          <div id="ag-model-list" class="ag-model-list" aria-label="Antigravity IDE Model List"></div>
-
-          <div class="sub-box ag-quota-box">
-            <div class="ag-kv-row">
-              <span class="ag-kv-key">IDE TASKS</span>
-              <span id="ag-quota-tasks" class="ag-kv-val">Checking...</span>
-            </div>
-            <div id="ag-quota-note" class="ag-quota-note">
-              Quota %: Antigravity IDE → Settings &gt; Models &amp; Usage
-            </div>
-          </div>
-        </div>
-
-        <!-- Box 5: Antigravity IDE Live Topic Chat -->
-        <div class="setting-card ag-chat-box">
-          <div class="card-header">
-            <span class="card-title">IDE TOPIC CHAT</span>
-            <span class="card-badge">LIVE BRIDGE</span>
-          </div>
-
-          <div class="sub-box ag-mode-row">
-            <button class="ctrl-btn ag-mode-btn is-active" data-ag-mode="new_topic" type="button">
-              NEW TOPIC
-            </button>
-            <button class="ctrl-btn ag-mode-btn" data-ag-mode="refine" type="button">
-              EDIT SCENE
-            </button>
-            <select id="ag-model-select" class="ctrl-select" aria-label="Antigravity Dispatch Model">
-              <option value="pro" selected>PRO</option>
-              <option value="flash">FLASH</option>
-              <option value="flash_lite">FLASH LITE</option>
-            </select>
-          </div>
-
-          <div class="sub-box ag-presets-row">
-            <span class="ag-presets-label">SAMPLES:</span>
-            <button class="ag-chip" data-topic="How honeybees cool their hive with water evaporation and wing fanning" type="button">
-              Honeybee Cooling
-            </button>
-            <button class="ag-chip" data-topic="How a submarine uses ballast tanks to dive and surface" type="button">
-              Submarine Ballast
-            </button>
-            <button class="ag-chip" data-topic="How a mechanical watch escapement keeps exact time" type="button">
-              Watch Escapement
-            </button>
+            <div id="ag-quota-note" class="ag-quota-note">Checking Antigravity IDE...</div>
           </div>
 
           <div id="ag-chat-log" class="ag-chat-log" aria-live="polite">
             <div class="ag-msg ag-msg-sys">
               <div class="ag-msg-role">ANTIGRAVITY IDE</div>
               <div class="ag-msg-text">
-                Paste any topic or edit request below and press START. Launches a live Antigravity IDE task on this workspace using pixel_explainer_style.md and auto-reloads when done.
+                Paste any topic or scene tweak below and press START. Builds on 120 BPM PIXELDANCE blueprint and reloads automatically.
               </div>
             </div>
           </div>
 
-          <div class="sub-box ag-compose">
-            <div class="ag-options-row">
-              <label class="ag-check">
-                <input id="ag-redirect-chk" type="checkbox" checked />
-                <span>Redirect to Antigravity IDE</span>
-              </label>
-              <label class="ag-check">
-                <input id="ag-autoreload-chk" type="checkbox" checked />
-                <span>Auto-reload when done</span>
-              </label>
-            </div>
+          <div class="ag-compose">
             <textarea
               id="ag-topic-input"
               class="ag-textarea"
               rows="2"
-              placeholder="Paste any topic (e.g. 'How lightning forms') or scene edit instruction..."
+              placeholder="Topic (e.g. 'How lightning forms') or scene edit..."
             ></textarea>
-            <div class="ag-compose-actions">
-              <button id="ag-reload-btn" class="ctrl-btn" type="button" title="Reload Scene Now">
-                RELOAD
-              </button>
-              <button id="ag-start-btn" class="ctrl-btn ctrl-primary ag-start-btn" type="button">
-                START ▶
-              </button>
-            </div>
+            <button id="ag-start-btn" class="ctrl-btn ctrl-primary full-btn ag-start-btn" type="button">
+              START ▶
+            </button>
           </div>
         </div>
       </aside>
     </main>
 
-    <!-- Reel Structure Code File Modal -->
+    <!-- Reel .pdpv Source Modal -->
     <div id="code-modal" class="code-modal" hidden>
       <div class="setting-card code-modal-card" role="dialog" aria-modal="true" aria-labelledby="code-modal-title">
         <div class="card-header">
-          <span id="code-modal-title" class="card-title">CODE FILE · polar-bear-survival.pixeldance.json</span>
+          <span id="code-modal-title" class="card-title">PDPV FILE · polar-bear-survival.pdpv</span>
           <div class="ag-header-actions">
             <button id="code-copy-btn" class="ctrl-btn mini-btn" type="button">COPY</button>
-            <button id="code-dl-json-btn" class="ctrl-btn mini-btn" type="button">SAVE .JSON</button>
+            <button id="code-dl-json-btn" class="ctrl-btn mini-btn" type="button">SAVE .PDPV</button>
             <button id="code-dl-js-btn" class="ctrl-btn mini-btn" type="button">SAVE .JS</button>
             <button id="code-close-btn" class="ctrl-btn mini-btn" type="button">×</button>
           </div>

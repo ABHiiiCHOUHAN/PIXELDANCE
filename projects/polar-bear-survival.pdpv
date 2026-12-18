@@ -1,10 +1,58 @@
 {
-  "schema": "pixeldance.reel.v1",
+  "schema": "pixeldance.pdpv.v1",
   "id": "polar-bear-survival",
   "name": "Polar Bear Survival",
   "bpm": 120,
-  "duration": 10.0,
+  "duration": 10,
   "topicBanner": "POLAR BEAR SURVIVAL",
+  "scene": {
+    "id": "polar-bear-survival",
+    "rigs": [
+      "ice",
+      "den",
+      "torso",
+      "paw"
+    ],
+    "timelineSegments": [
+      {
+        "start": 0,
+        "end": 2,
+        "rig": "ice",
+        "mode": "REAL SPEED"
+      },
+      {
+        "start": 2,
+        "end": 3.25,
+        "rig": "den",
+        "mode": "SNOW DEN"
+      },
+      {
+        "start": 3.25,
+        "end": 4.5,
+        "rig": "ice",
+        "mode": "REAL SPEED"
+      },
+      {
+        "start": 4.5,
+        "end": 7.5,
+        "rig": "torso",
+        "mode": "MACRO 2X"
+      },
+      {
+        "start": 7.5,
+        "end": 9.5,
+        "rig": "paw",
+        "mode": "PAW GRIP"
+      },
+      {
+        "start": 9.5,
+        "end": 10,
+        "rig": "ice",
+        "mode": "REAL SPEED"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-18T19:37:38.125113+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "1080p",
@@ -23,15 +71,15 @@
   "storyboard": {
     "voiceoverCues": [
       {
-        "start": 0.0,
-        "end": 2.0,
+        "start": 0,
+        "end": 2,
         "lines": [
           "\"Polar bears don't",
           "actually hibernate.\""
         ]
       },
       {
-        "start": 2.0,
+        "start": 2,
         "end": 4.5,
         "lines": [
           "\"Only pregnant females den in snow\u2014",
@@ -48,7 +96,7 @@
       },
       {
         "start": 7.5,
-        "end": 10.0,
+        "end": 10,
         "lines": [
           "\"And snowshoe paws",
           "grip the freeze.\""
@@ -57,8 +105,8 @@
     ],
     "popCues": [
       {
-        "start": 0.0,
-        "end": 2.0,
+        "start": 0,
+        "end": 2,
         "chips": [
           {
             "text": "NO HIBERNATION",
@@ -67,7 +115,7 @@
         ]
       },
       {
-        "start": 2.0,
+        "start": 2,
         "end": 3.25,
         "chips": [
           {
@@ -96,7 +144,7 @@
       },
       {
         "start": 4.5,
-        "end": 6.0,
+        "end": 6,
         "chips": [
           {
             "text": "2-LAYER FUR",
@@ -109,7 +157,7 @@
         ]
       },
       {
-        "start": 6.0,
+        "start": 6,
         "end": 7.5,
         "chips": [
           {
@@ -138,7 +186,7 @@
       },
       {
         "start": 9.5,
-        "end": 10.0,
+        "end": 10,
         "chips": [
           {
             "text": "BUILT FOR ICE",
@@ -150,7 +198,7 @@
     "calloutCues": [
       {
         "start": 0.25,
-        "end": 2.0,
+        "end": 2,
         "title": "ACTIVE METABOLISM",
         "sub": "STRIDING ACROSS SEA ICE",
         "boxX": 430,
@@ -159,7 +207,7 @@
         "anchorKey": "walkBear"
       },
       {
-        "start": 2.0,
+        "start": 2,
         "end": 3.25,
         "title": "SLICED SNOW DRIFT",
         "sub": "MOTHER + CUBS WARM INSIDE",
@@ -180,7 +228,7 @@
       },
       {
         "start": 4.5,
-        "end": 6.0,
+        "end": 6,
         "title": "HOLLOW GUARD HAIRS",
         "sub": "TRAPS INSULATING AIR",
         "boxX": 410,
@@ -189,7 +237,7 @@
         "anchorKey": "furLayer"
       },
       {
-        "start": 6.0,
+        "start": 6,
         "end": 7.5,
         "title": "10 CM BLUBBER WALL",
         "sub": "PULSES WARM TO LOCK HEAT",
@@ -219,6 +267,5 @@
         "anchorKey": "claws"
       }
     ]
-  },
-  "updatedAt": "2026-12-18T19:28:16.931068+00:00"
+  }
 }

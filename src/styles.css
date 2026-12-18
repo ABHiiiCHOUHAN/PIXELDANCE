@@ -599,6 +599,19 @@ body.clean-mode .exit-clean-btn {
   border-bottom: 2px solid var(--ink);
 }
 
+.brand-toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.brand-toolbar .toggle-card {
+  padding: 5px 4px;
+  font-size: 9px;
+  gap: 4px;
+  justify-content: center;
+}
+
 .brand-row {
   display: flex;
   align-items: center;
@@ -943,6 +956,36 @@ body.clean-mode .exit-clean-btn {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.ag-unified-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ag-compact-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ag-model-select {
+  padding: 3px 6px;
+  font-size: 10px;
+}
+
+.project-actions-3 {
+  display: grid;
+  grid-template-columns: 1.25fr 1.25fr 0.9fr;
+  gap: 5px;
+}
+
+.project-actions-3 .ctrl-btn {
+  padding: 6px 4px;
+  font-size: 9.5px;
 }
 
 .ag-kv-row {
@@ -1591,7 +1634,7 @@ body.dark-ui .code-editor {
     width: min(96vw, 680px);
     height: auto;
   }
-  .ag-chat-box {
-    height: 380px;
+  .ag-unified-card {
+    height: 400px;
   }
 }
