@@ -6,16 +6,22 @@ import ipaddress
 import json
 import mimetypes
 import os
+import re
 import socket
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).parent.resolve()
+PROJECTS_DIR = (ROOT_DIR / "projects").resolve()
+PROJECTS_DIR.mkdir(exist_ok=True)
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 PORT = int(os.environ.get("PIXEL_REELS_PORT", "4173"))
 
 LS_ADDRESS = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
@@ -202,9 +208,9 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _read_json_body(self) -> dict:
+    def _read_json_body(self, max_bytes: int = 262144) -> dict:
         length = int(self.headers.get("Content-Length", "0"))
-        if length <= 0 or length > 65536:
+        if length <= 0 or length > max_bytes:
             raise ValueError("Invalid request body size.")
         raw = self.rfile.read(length)
         return json.loads(raw.decode("utf-8"))
@@ -213,6 +219,44 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
         if not self._ensure_local_origin(require_post_guard=False):
             return
         parsed = urllib.parse.urlparse(self.path)
+
+        if parsed.path == "/api/projects/list":
+            items = []
+            for fp in sorted(PROJECTS_DIR.glob("*.pixeldance.json")):
+                try:
+                    data = json.loads(fp.read_text(encoding="utf-8"))
+                    slug = fp.name.removesuffix(".pixeldance.json")
+                    items.append(
+                        {
+                            "id": slug,
+                            "name": str(data.get("name") or slug),
+                            "topicBanner": str(data.get("topicBanner") or ""),
+                            "updatedAt": str(data.get("updatedAt") or ""),
+                            "file": f"projects/{fp.name}",
+                        }
+                    )
+                except Exception:
+                    continue
+            items.sort(key=lambda x: x["updatedAt"], reverse=True)
+            self._send_json(200, {"ok": True, "projects": items})
+            return
+
+        if parsed.path == "/api/projects/load":
+            qs = urllib.parse.parse_qs(parsed.query)
+            slug = (qs.get("id") or [""])[0].strip().lower()
+            if not SLUG_RE.match(slug):
+                self._send_json(400, {"ok": False, "error": "Invalid project id."})
+                return
+            fp = (PROJECTS_DIR / f"{slug}.pixeldance.json").resolve()
+            if fp.parent != PROJECTS_DIR or not fp.is_file():
+                self._send_json(404, {"ok": False, "error": "Project file not found."})
+                return
+            try:
+                data = json.loads(fp.read_text(encoding="utf-8"))
+                self._send_json(200, {"ok": True, "project": data, "file": f"projects/{fp.name}"})
+            except Exception as exc:
+                self._send_json(500, {"ok": False, "error": str(exc)})
+            return
 
         if parsed.path == "/api/antigravity/health":
             connected = bool(LS_ADDRESS and CSRF_TOKEN)
@@ -329,6 +373,47 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"ok": True, "conversation": conv})
             except Exception as exc:
                 self._send_json(502, {"ok": False, "error": str(exc)})
+            return
+
+        if parsed.path == "/api/projects/save":
+            try:
+                body = self._read_json_body()
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
+                return
+            proj = body.get("project")
+            if not isinstance(proj, dict):
+                self._send_json(400, {"ok": False, "error": "Missing project object."})
+                return
+            slug = str(proj.get("id") or "").strip().lower()
+            if not SLUG_RE.match(slug):
+                self._send_json(400, {"ok": False, "error": "Invalid project slug (a-z, 0-9, -, _)."})
+                return
+
+            now_iso = datetime.now(timezone.utc).isoformat()
+            proj["id"] = slug
+            proj["updatedAt"] = now_iso
+            fp = (PROJECTS_DIR / f"{slug}.pixeldance.json").resolve()
+            if fp.parent != PROJECTS_DIR:
+                self._send_json(403, {"ok": False, "error": "Forbidden path."})
+                return
+
+            serialized = json.dumps(proj, indent=2) + "\n"
+            fd, tmp_path = tempfile.mkstemp(prefix=".pd-", suffix=".tmp", dir=str(PROJECTS_DIR))
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(serialized)
+                os.replace(tmp_path, fp)
+            except Exception as exc:
+                if os.path.exists(tmp_path):
+                    os.unlink(tmp_path)
+                self._send_json(500, {"ok": False, "error": str(exc)})
+                return
+
+            self._send_json(
+                200,
+                {"ok": True, "id": slug, "file": f"projects/{fp.name}", "updatedAt": now_iso},
+            )
             return
 
         if parsed.path == "/api/antigravity/focus":

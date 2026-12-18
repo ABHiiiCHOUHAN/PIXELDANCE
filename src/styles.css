@@ -85,7 +85,8 @@ body.clean-mode .stage-frame {
 
 body.clean-mode .transport-bar,
 body.clean-mode .settings-column,
-body.clean-mode .ag-column {
+body.clean-mode .ag-column,
+body.clean-mode .code-modal {
   display: none;
 }
 
@@ -1233,6 +1234,116 @@ body.clean-mode .exit-clean-btn {
 .ag-start-btn:hover {
   background: var(--cmy-y);
   color: var(--ink);
+}
+
+/* Project Menu & Code File Editor Modal */
+.project-select-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-select {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 6px 8px;
+}
+
+.new-project-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.new-project-form[hidden] {
+  display: none;
+}
+
+.project-name-input {
+  width: 100%;
+  background: #ffffff;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  padding: 6px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.new-project-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.project-file-path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: var(--ink-muted);
+  background: var(--sub-bg);
+  border: 1px solid var(--border-soft);
+  padding: 4px 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.code-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(12, 19, 26, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.code-modal[hidden] {
+  display: none;
+}
+
+.code-modal-card {
+  width: min(92vw, 760px);
+  height: min(84vh, 720px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: text;
+}
+
+.code-editor {
+  flex: 1;
+  width: 100%;
+  resize: none;
+  background: #0c131a;
+  color: #e6fbff;
+  border: 2px solid var(--ink);
+  padding: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.code-error {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #ffffff;
+  background: var(--cmy-m);
+  border: 1.5px solid var(--ink);
+  padding: 6px 8px;
+}
+
+.code-error[hidden] {
+  display: none;
+}
+
+.code-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 @media (max-width: 1120px) {

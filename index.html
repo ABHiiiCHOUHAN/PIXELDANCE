@@ -168,6 +168,58 @@
           </div>
         </div>
 
+        <!-- Project Menu & Code File Box -->
+        <div class="setting-card project-card">
+          <div class="card-header">
+            <span class="card-title">PROJECT MENU</span>
+            <span id="autosave-badge" class="card-badge">AUTOSAVE</span>
+          </div>
+
+          <div class="project-select-row">
+            <select id="project-select" class="ctrl-select project-select" aria-label="Select Reel Project"></select>
+            <button id="new-project-btn" class="ctrl-btn mini-btn" type="button" title="Add New Reel Project">
+              + NEW
+            </button>
+          </div>
+
+          <div id="new-project-form" class="sub-box new-project-form" hidden>
+            <input
+              id="new-project-name"
+              class="project-name-input"
+              type="text"
+              maxlength="60"
+              placeholder="New project name (e.g. Volcano)"
+            />
+            <div class="new-project-actions">
+              <button id="create-project-confirm" class="ctrl-btn ctrl-primary mini-btn" type="button">
+                CREATE
+              </button>
+              <button id="create-project-cancel" class="ctrl-btn mini-btn" type="button">
+                CANCEL
+              </button>
+            </div>
+          </div>
+
+          <div class="card-grid-2">
+            <button id="save-project-btn" class="ctrl-btn toggle-card" type="button" title="Save Project Now (Cmd/Ctrl+S)">
+              <span class="status-led"></span><span>SAVE</span>
+            </button>
+            <button id="autosave-btn" class="ctrl-btn toggle-card is-active" type="button" title="Toggle Automatic Disk + Local Save">
+              <span class="status-led"></span><span>AUTOSAVE</span>
+            </button>
+            <button id="open-code-btn" class="ctrl-btn toggle-card" type="button" title="Inspect & Edit Reel Code File (.pixeldance.json)">
+              <span class="status-led"></span><span>CODE FILE</span>
+            </button>
+            <button id="save-file-btn" class="ctrl-btn toggle-card" type="button" title="Download Reel Code File (.pixeldance.json)">
+              <span class="status-led"></span><span>SAVE FILE</span>
+            </button>
+          </div>
+
+          <div id="project-file-path" class="project-file-path">
+            projects/polar-bear-survival.pixeldance.json
+          </div>
+        </div>
+
         <!-- Box 1: Stage & Video Render Settings -->
         <div class="setting-card">
           <div class="card-header">
@@ -399,6 +451,29 @@
         </div>
       </aside>
     </main>
+
+    <!-- Reel Structure Code File Modal -->
+    <div id="code-modal" class="code-modal" hidden>
+      <div class="setting-card code-modal-card" role="dialog" aria-modal="true" aria-labelledby="code-modal-title">
+        <div class="card-header">
+          <span id="code-modal-title" class="card-title">CODE FILE · polar-bear-survival.pixeldance.json</span>
+          <div class="ag-header-actions">
+            <button id="code-copy-btn" class="ctrl-btn mini-btn" type="button">COPY</button>
+            <button id="code-dl-json-btn" class="ctrl-btn mini-btn" type="button">SAVE .JSON</button>
+            <button id="code-dl-js-btn" class="ctrl-btn mini-btn" type="button">SAVE .JS</button>
+            <button id="code-close-btn" class="ctrl-btn mini-btn" type="button">×</button>
+          </div>
+        </div>
+        <textarea id="code-editor" class="code-editor" spellcheck="false"></textarea>
+        <div id="code-error" class="code-error" hidden></div>
+        <div class="code-modal-footer">
+          <button id="code-apply-btn" class="ctrl-btn ctrl-primary" type="button">
+            APPLY &amp; SAVE TO PROJECT
+          </button>
+          <button id="code-cancel-btn" class="ctrl-btn" type="button">CLOSE</button>
+        </div>
+      </div>
+    </div>
 
     <script type="module" src="./src/main.js"></script>
   </body>

@@ -81,11 +81,13 @@ const cleanBtn = document.getElementById("clean-btn");
 const exitCleanBtn = document.getElementById("exit-clean-btn");
 const resBtns = Array.from(document.querySelectorAll(".res-btn"));
 let selectedRenderRes = "1080p";
+let scheduleAutosave = () => {};
 for (const rb of resBtns) {
   rb.addEventListener("click", () => {
     if (isRenderingVideo) return;
     selectedRenderRes = rb.dataset.res || "1080p";
     for (const b of resBtns) b.classList.toggle("is-active", b === rb);
+    scheduleAutosave();
   });
 }
 const renderBtn = document.getElementById("render-btn");
@@ -1373,7 +1375,16 @@ const colCoral = new THREE.Color(PALETTE.coral);
 // ============================================================================
 // Deterministic 120 BPM Camera & Storyboard Engine
 // ============================================================================
-const VOICEOVER_CUES = [
+const ANCHOR_MAP = {
+  walkBear: anchorWalkBear,
+  denMoms: anchorDenMoms,
+  furLayer: anchorFurLayer,
+  blubberLayer: anchorBlubberLayer,
+  pawPads: anchorPawPads,
+  claws: anchorClaws,
+};
+
+const DEFAULT_VOICEOVER_CUES = [
   {
     start: 0.0,
     end: 2.0,
@@ -1396,7 +1407,7 @@ const VOICEOVER_CUES = [
   },
 ];
 
-const POP_CUES = [
+const DEFAULT_POP_CUES = [
   { start: 0.0, end: 2.0, chips: [{ text: "NO HIBERNATION", cls: "is-coral" }] },
   {
     start: 2.0,
@@ -1445,7 +1456,7 @@ const POP_CUES = [
   },
 ];
 
-const CALLOUT_CUES = [
+const DEFAULT_CALLOUT_CUES = [
   {
     start: 0.25,
     end: 2.0,
@@ -1454,7 +1465,7 @@ const CALLOUT_CUES = [
     boxX: 430,
     boxY: 1360,
     accent: "accent-cyan",
-    anchor: anchorWalkBear,
+    anchorKey: "walkBear",
   },
   {
     start: 2.0,
@@ -1464,7 +1475,7 @@ const CALLOUT_CUES = [
     boxX: 430,
     boxY: 1350,
     accent: "accent-coral",
-    anchor: anchorDenMoms,
+    anchorKey: "denMoms",
   },
   {
     start: 3.25,
@@ -1474,7 +1485,7 @@ const CALLOUT_CUES = [
     boxX: 430,
     boxY: 1360,
     accent: "accent-cyan",
-    anchor: anchorWalkBear,
+    anchorKey: "walkBear",
   },
   {
     start: 4.5,
@@ -1484,7 +1495,7 @@ const CALLOUT_CUES = [
     boxX: 410,
     boxY: 610,
     accent: "accent-cyan",
-    anchor: anchorFurLayer,
+    anchorKey: "furLayer",
   },
   {
     start: 6.0,
@@ -1494,7 +1505,7 @@ const CALLOUT_CUES = [
     boxX: 430,
     boxY: 1350,
     accent: "accent-amber",
-    anchor: anchorBlubberLayer,
+    anchorKey: "blubberLayer",
   },
   {
     start: 7.5,
@@ -1504,7 +1515,7 @@ const CALLOUT_CUES = [
     boxX: 420,
     boxY: 610,
     accent: "accent-amber",
-    anchor: anchorPawPads,
+    anchorKey: "pawPads",
   },
   {
     start: 8.5,
@@ -1514,9 +1525,16 @@ const CALLOUT_CUES = [
     boxX: 420,
     boxY: 1350,
     accent: "accent-cyan",
-    anchor: anchorClaws,
+    anchorKey: "claws",
   },
 ];
+
+let activeProjectId = "polar-bear-survival";
+let activeProjectName = "Polar Bear Survival";
+let activeTopicBanner = "POLAR BEAR SURVIVAL";
+let VOICEOVER_CUES = structuredClone(DEFAULT_VOICEOVER_CUES);
+let POP_CUES = structuredClone(DEFAULT_POP_CUES);
+let CALLOUT_CUES = structuredClone(DEFAULT_CALLOUT_CUES);
 
 function getCameraPose(t) {
   // Centered framing with generous safe margins (never zoomed too close)
@@ -1805,6 +1823,7 @@ function updateSceneAtTime(t, triggerAudio = false) {
     activeStage = 3;
   }
 
+  topicBannerEl.textContent = activeTopicBanner;
   topicBannerEl.style.display = layerVisibility.banner ? "" : "none";
   speedPill.style.display = layerVisibility.speed ? "" : "none";
   telemetryPillEl.style.display = layerVisibility.temp ? "" : "none";
@@ -1866,7 +1885,8 @@ function updateSceneAtTime(t, triggerAudio = false) {
       Math.max(1, Math.floor(activeCallout.title.length * typeProgress)),
     );
 
-    activeCallout.anchor.getWorldPosition(projVec);
+    const anchorObj = ANCHOR_MAP[activeCallout.anchorKey] || anchorWalkBear;
+    anchorObj.getWorldPosition(projVec);
     projVec.project(camera);
     const ax = (projVec.x * 0.5 + 0.5) * STAGE_W;
     const ay = (-projVec.y * 0.5 + 0.5) * STAGE_H;
@@ -1955,6 +1975,7 @@ audioBtn.addEventListener("click", () => {
   }
   audioBtn.querySelector("span:last-child").textContent = audioEnabled ? "SFX ON" : "SFX OFF";
   audioBtn.classList.toggle("is-active", audioEnabled);
+  scheduleAutosave();
 });
 
 function toggleCleanMode() {
@@ -1982,6 +2003,7 @@ for (const btn of layerBtns) {
     layerVisibility[key] = !layerVisibility[key];
     syncLayerButtons();
     updateSceneAtTime(currentTime, false);
+    scheduleAutosave();
   });
 }
 
@@ -1993,12 +2015,14 @@ toggleAllTextBtn.addEventListener("click", () => {
   }
   syncLayerButtons();
   updateSceneAtTime(currentTime, false);
+  scheduleAutosave();
 });
 
 safeZoneBtn.addEventListener("click", () => {
   const show = safeZoneGuideEl.hidden;
   safeZoneGuideEl.hidden = !show;
   safeZoneBtn.classList.toggle("is-active", show);
+  scheduleAutosave();
 });
 
 syncLayerButtons();
@@ -2070,7 +2094,7 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
     ctx.fillStyle = "#FFD24C";
     ctx.font = `26px ${fontFamily}`;
     ctx.textAlign = "center";
-    ctx.fillText("POLAR BEAR SURVIVAL", 510, by + bh / 2 + 2);
+    ctx.fillText(activeTopicBanner, 510, by + bh / 2 + 2);
   }
 
   // 2. Speed Pill (left: 6.5% = 70, top: 12.2% = 234)
@@ -2210,7 +2234,8 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
         Math.max(1, Math.floor(activeCallout.title.length * typeProgress)),
       );
 
-      activeCallout.anchor.getWorldPosition(projVec);
+      const anchorObj = ANCHOR_MAP[activeCallout.anchorKey] || anchorWalkBear;
+      anchorObj.getWorldPosition(projVec);
       projVec.project(camera);
       const ax = (projVec.x * 0.5 + 0.5) * STAGE_W;
       const ay = (-projVec.y * 0.5 + 0.5) * STAGE_H;
@@ -2724,6 +2749,399 @@ toggleChatBtn.addEventListener("click", () => setChatVisible(agChatPanel.hidden)
 agHideBtn.addEventListener("click", () => setChatVisible(false));
 
 checkAntigravityHealth();
+
+// ============================================================================
+// Project Menu, Disk + Local Autosave & Code File Editor (.pixeldance.json)
+// ============================================================================
+const LS_PROJECTS_KEY = "pixeldance_projects_v1";
+const LS_ACTIVE_ID_KEY = "pixeldance_active_project_v1";
+
+const projectSelectEl = document.getElementById("project-select");
+const newProjectBtn = document.getElementById("new-project-btn");
+const newProjectForm = document.getElementById("new-project-form");
+const newProjectNameInput = document.getElementById("new-project-name");
+const createProjectConfirmBtn = document.getElementById("create-project-confirm");
+const createProjectCancelBtn = document.getElementById("create-project-cancel");
+const saveProjectBtn = document.getElementById("save-project-btn");
+const autosaveBtn = document.getElementById("autosave-btn");
+const autosaveBadgeEl = document.getElementById("autosave-badge");
+const openCodeBtn = document.getElementById("open-code-btn");
+const saveFileBtn = document.getElementById("save-file-btn");
+const projectFilePathEl = document.getElementById("project-file-path");
+
+const codeModalEl = document.getElementById("code-modal");
+const codeModalTitleEl = document.getElementById("code-modal-title");
+const codeEditorEl = document.getElementById("code-editor");
+const codeErrorEl = document.getElementById("code-error");
+const codeCopyBtn = document.getElementById("code-copy-btn");
+const codeDlJsonBtn = document.getElementById("code-dl-json-btn");
+const codeDlJsBtn = document.getElementById("code-dl-js-btn");
+const codeApplyBtn = document.getElementById("code-apply-btn");
+const codeCloseBtn = document.getElementById("code-close-btn");
+const codeCancelBtn = document.getElementById("code-cancel-btn");
+
+let autosaveEnabled = true;
+let autosaveTimerId = null;
+let knownProjects = [];
+
+function slugifyProjectName(name) {
+  const cleaned = String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return cleaned || `reel-${Date.now().toString(36)}`;
+}
+
+function serializeActiveProject() {
+  return {
+    schema: "pixeldance.reel.v1",
+    id: activeProjectId,
+    name: activeProjectName,
+    bpm: BPM,
+    duration: DURATION,
+    topicBanner: activeTopicBanner,
+    updatedAt: new Date().toISOString(),
+    settings: {
+      audioEnabled,
+      renderResolution: selectedRenderRes,
+      safeZoneVisible: !safeZoneGuideEl.hidden,
+      layerVisibility: { ...layerVisibility },
+    },
+    storyboard: {
+      voiceoverCues: structuredClone(VOICEOVER_CUES),
+      popCues: structuredClone(POP_CUES),
+      calloutCues: structuredClone(CALLOUT_CUES),
+    },
+  };
+}
+
+function readLocalStoreProjects() {
+  try {
+    const raw = localStorage.getItem(LS_PROJECTS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalStoreProject(proj) {
+  try {
+    const all = readLocalStoreProjects();
+    all[proj.id] = proj;
+    localStorage.setItem(LS_PROJECTS_KEY, JSON.stringify(all));
+    localStorage.setItem(LS_ACTIVE_ID_KEY, proj.id);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function applyProjectData(proj) {
+  if (!proj || typeof proj !== "object") return;
+  activeProjectId = slugifyProjectName(proj.id || proj.name || "polar-bear-survival");
+  activeProjectName = String(proj.name || activeProjectId);
+  activeTopicBanner = String(proj.topicBanner || activeProjectName.toUpperCase()).slice(0, 48);
+
+  const st = proj.settings || {};
+  if (typeof st.audioEnabled === "boolean") {
+    audioEnabled = st.audioEnabled;
+    audioUserMuted = !audioEnabled;
+    audioBtn.querySelector("span:last-child").textContent = audioEnabled ? "SFX ON" : "SFX OFF";
+    audioBtn.classList.toggle("is-active", audioEnabled);
+  }
+  if (st.renderResolution && RENDER_PRESETS[st.renderResolution]) {
+    selectedRenderRes = st.renderResolution;
+    for (const rb of resBtns) {
+      rb.classList.toggle("is-active", rb.dataset.res === selectedRenderRes);
+    }
+  }
+  if (typeof st.safeZoneVisible === "boolean") {
+    safeZoneGuideEl.hidden = !st.safeZoneVisible;
+    safeZoneBtn.classList.toggle("is-active", st.safeZoneVisible);
+  }
+  if (st.layerVisibility && typeof st.layerVisibility === "object") {
+    for (const k of Object.keys(layerVisibility)) {
+      if (typeof st.layerVisibility[k] === "boolean") {
+        layerVisibility[k] = st.layerVisibility[k];
+      }
+    }
+    syncLayerButtons();
+  }
+
+  const sb = proj.storyboard || {};
+  if (Array.isArray(sb.voiceoverCues)) VOICEOVER_CUES = structuredClone(sb.voiceoverCues);
+  if (Array.isArray(sb.popCues)) POP_CUES = structuredClone(sb.popCues);
+  if (Array.isArray(sb.calloutCues)) CALLOUT_CUES = structuredClone(sb.calloutCues);
+
+  projectFilePathEl.textContent = `projects/${activeProjectId}.pixeldance.json`;
+  updateSceneAtTime(currentTime, false);
+}
+
+function renderProjectDropdown() {
+  projectSelectEl.replaceChildren();
+  const seen = new Set();
+  const list = [...knownProjects];
+  if (!list.some((p) => p.id === activeProjectId)) {
+    list.unshift({ id: activeProjectId, name: activeProjectName });
+  }
+  for (const p of list) {
+    if (!p.id || seen.has(p.id)) continue;
+    seen.add(p.id);
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = p.name || p.id;
+    if (p.id === activeProjectId) opt.selected = true;
+    projectSelectEl.appendChild(opt);
+  }
+}
+
+async function saveActiveProject() {
+  const proj = serializeActiveProject();
+  writeLocalStoreProject(proj);
+  autosaveBadgeEl.textContent = "SAVING...";
+
+  if (!knownProjects.some((p) => p.id === proj.id)) {
+    knownProjects.unshift({ id: proj.id, name: proj.name, updatedAt: proj.updatedAt });
+  } else {
+    knownProjects = knownProjects.map((p) =>
+      p.id === proj.id ? { ...p, name: proj.name, updatedAt: proj.updatedAt } : p,
+    );
+  }
+  renderProjectDropdown();
+
+  try {
+    const resp = await fetch("/api/projects/save", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-PixelDance-Client": "1",
+      },
+      body: JSON.stringify({ project: proj }),
+    });
+    const data = await resp.json();
+    if (resp.ok && data.ok) {
+      projectFilePathEl.textContent = data.file;
+      const hhmmss = new Date().toTimeString().slice(0, 8);
+      autosaveBadgeEl.textContent = `SAVED ${hhmmss}`;
+      return;
+    }
+  } catch {
+    // Static mode fallback: localStorage saved above
+  }
+  autosaveBadgeEl.textContent = "LOCAL SAVED";
+}
+
+scheduleAutosave = () => {
+  if (!autosaveEnabled) {
+    autosaveBadgeEl.textContent = "UNSAVED";
+    return;
+  }
+  if (autosaveTimerId !== null) clearTimeout(autosaveTimerId);
+  autosaveBadgeEl.textContent = "PENDING...";
+  autosaveTimerId = setTimeout(() => {
+    autosaveTimerId = null;
+    saveActiveProject();
+  }, 450);
+};
+
+async function switchProjectById(slug) {
+  if (!slug) return;
+  try {
+    const resp = await fetch(`/api/projects/load?id=${encodeURIComponent(slug)}`);
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data.ok && data.project) {
+        applyProjectData(data.project);
+        writeLocalStoreProject(data.project);
+        renderProjectDropdown();
+        autosaveBadgeEl.textContent = "LOADED";
+        return;
+      }
+    }
+  } catch {
+    // Fall back to localStorage
+  }
+  const localAll = readLocalStoreProjects();
+  if (localAll[slug]) {
+    applyProjectData(localAll[slug]);
+    renderProjectDropdown();
+    autosaveBadgeEl.textContent = "LOADED";
+  }
+}
+
+function downloadProjectFile(ext = "json") {
+  const proj = serializeActiveProject();
+  let content = JSON.stringify(proj, null, 2) + "\n";
+  let mime = "application/json;charset=utf-8";
+  let filename = `${proj.id}.pixeldance.json`;
+
+  if (ext === "js") {
+    content =
+      `// PIXELDANCE 120 BPM Reel Project File\n` +
+      `export const PIXELDANCE_PROJECT = ${JSON.stringify(proj, null, 2)};\n`;
+    mime = "text/javascript;charset=utf-8";
+    filename = `${proj.id}.pixeldance.js`;
+  }
+
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function openCodeModal() {
+  const proj = serializeActiveProject();
+  codeModalTitleEl.textContent = `CODE FILE · ${proj.id}.pixeldance.json`;
+  codeEditorEl.value = JSON.stringify(proj, null, 2);
+  codeErrorEl.hidden = true;
+  codeModalEl.hidden = false;
+  codeEditorEl.focus();
+}
+
+function closeCodeModal() {
+  codeModalEl.hidden = true;
+}
+
+projectSelectEl.addEventListener("change", (e) => {
+  switchProjectById(e.target.value);
+});
+
+newProjectBtn.addEventListener("click", () => {
+  newProjectForm.hidden = !newProjectForm.hidden;
+  if (!newProjectForm.hidden) {
+    newProjectNameInput.value = "";
+    newProjectNameInput.focus();
+  }
+});
+
+createProjectCancelBtn.addEventListener("click", () => {
+  newProjectForm.hidden = true;
+});
+
+async function createNewProject() {
+  const rawName = newProjectNameInput.value.trim();
+  if (!rawName) {
+    newProjectNameInput.focus();
+    return;
+  }
+  const slug = slugifyProjectName(rawName);
+  activeProjectId = slug;
+  activeProjectName = rawName;
+  activeTopicBanner = rawName.toUpperCase().slice(0, 36);
+  newProjectForm.hidden = true;
+  await saveActiveProject();
+  updateSceneAtTime(currentTime, false);
+}
+
+createProjectConfirmBtn.addEventListener("click", createNewProject);
+newProjectNameInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    createNewProject();
+  } else if (e.key === "Escape") {
+    newProjectForm.hidden = true;
+  }
+});
+
+saveProjectBtn.addEventListener("click", saveActiveProject);
+saveFileBtn.addEventListener("click", () => downloadProjectFile("json"));
+openCodeBtn.addEventListener("click", openCodeModal);
+
+autosaveBtn.addEventListener("click", () => {
+  autosaveEnabled = !autosaveEnabled;
+  autosaveBtn.classList.toggle("is-active", autosaveEnabled);
+  autosaveBadgeEl.textContent = autosaveEnabled ? "AUTOSAVE ON" : "AUTOSAVE OFF";
+  if (autosaveEnabled) saveActiveProject();
+});
+
+codeCloseBtn.addEventListener("click", closeCodeModal);
+codeCancelBtn.addEventListener("click", closeCodeModal);
+codeDlJsonBtn.addEventListener("click", () => downloadProjectFile("json"));
+codeDlJsBtn.addEventListener("click", () => downloadProjectFile("js"));
+
+codeCopyBtn.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(codeEditorEl.value);
+    codeCopyBtn.textContent = "COPIED";
+    setTimeout(() => {
+      codeCopyBtn.textContent = "COPY";
+    }, 1200);
+  } catch {
+    // Clipboard unavailable
+  }
+});
+
+codeApplyBtn.addEventListener("click", async () => {
+  try {
+    const parsed = JSON.parse(codeEditorEl.value);
+    if (!parsed || typeof parsed !== "object") {
+      throw new Error("Root value must be a JSON object.");
+    }
+    codeErrorEl.hidden = true;
+    applyProjectData(parsed);
+    await saveActiveProject();
+    closeCodeModal();
+  } catch (err) {
+    codeErrorEl.textContent = `JSON Error: ${err.message}`;
+    codeErrorEl.hidden = false;
+  }
+});
+
+window.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    saveActiveProject();
+  } else if (e.key === "Escape" && !codeModalEl.hidden) {
+    closeCodeModal();
+  }
+});
+
+async function initProjectMenu() {
+  const localAll = readLocalStoreProjects();
+  const merged = new Map();
+  for (const [id, p] of Object.entries(localAll)) {
+    merged.set(id, { id, name: p.name || id, updatedAt: p.updatedAt || "" });
+  }
+
+  let serverProjects = [];
+  try {
+    const resp = await fetch("/api/projects/list");
+    const data = await resp.json();
+    if (resp.ok && data.ok && Array.isArray(data.projects)) {
+      serverProjects = data.projects;
+      for (const p of serverProjects) {
+        merged.set(p.id, p);
+      }
+    }
+  } catch {
+    // Static mode
+  }
+
+  knownProjects = Array.from(merged.values());
+  const savedActiveId = (() => {
+    try {
+      return localStorage.getItem(LS_ACTIVE_ID_KEY) || "";
+    } catch {
+      return "";
+    }
+  })();
+
+  if (knownProjects.length === 0) {
+    await saveActiveProject();
+  } else if (savedActiveId && merged.has(savedActiveId)) {
+    await switchProjectById(savedActiveId);
+  } else {
+    await switchProjectById(knownProjects[0].id);
+  }
+  renderProjectDropdown();
+}
+
+initProjectMenu();
 
 window.__PIXEL_DEMO__ = {
   seek(sec) {
