@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/pixeldance-logo.png" alt="PIXELDANCE Logo" width="220" />
+</p>
+
 # PIXELDANCE — 120 BPM Pixel 3D Explainer Studio
 
 **PIXELDANCE** is a vertical `9:16` (`1080×1920`) Three.js Pixel-3D explainer studio and video exporter built on a deterministic `120 BPM` beat-sync grid, Instagram Reels safe zones (`996×1400`), textured cel-shading (Bayer dither, halftones, stipple dots), a synthesized `120 BPM` chiptune + SFX engine, and an optional local **Antigravity IDE** live topic chat bridge.
