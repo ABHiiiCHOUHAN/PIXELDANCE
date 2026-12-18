@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Polar Bear Survival — 120 BPM Pixel 3D Explainer (9:16)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main id="app" class="app-shell">
+      <div class="stage-column">
+        <section id="stage-frame" class="stage-frame" aria-label="1080x1920 9:16 Pixel 3D Stage">
+        <canvas id="webgl-canvas" width="1080" height="1920"></canvas>
+
+        <!-- Crisp 1px Leader-Line Vector Overlay -->
+        <svg
+          id="leader-svg"
+          class="leader-svg"
+          viewBox="0 0 1080 1920"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        ></svg>
+
+        <!-- HUD Layer (Instagram Reels 996x1400 Safe Zone inside 1080x1920) -->
+        <div id="hud-layer" class="hud-layer">
+          <!-- Optional Safe Zone Guide Overlay -->
+          <div id="safe-zone-guide" class="safe-zone-guide" hidden>
+            <span class="safe-zone-tag">REELS SAFE ZONE 996×1400</span>
+          </div>
+
+          <!-- Big Prominent Topic Title (Below 108px Top Dead Zone) -->
+          <div id="topic-banner" class="topic-banner">POLAR BEAR SURVIVAL</div>
+
+          <!-- Compact Top-Left Time-Scale Pill -->
+          <div id="speed-pill" class="speed-pill is-real">
+            <span id="speed-icon" class="speed-icon">▶</span>
+            <span id="speed-label">REAL SPEED</span>
+          </div>
+
+          <!-- Compact Top-Right Telemetry (Clears 120px Right Dead Zone) -->
+          <div id="telemetry-pill" class="telemetry-pill">
+            <div class="telemetry-row">
+              <span class="tele-key">ICE</span>
+              <span class="tele-val tele-cold">-40°C</span>
+            </div>
+            <div class="telemetry-row">
+              <span class="tele-key">CORE</span>
+              <span id="temp-core" class="tele-val tele-warm">37°C</span>
+            </div>
+          </div>
+
+          <!-- Compact Right-Side Survival Mode Ladder (Clears 120px Right Dead Zone) -->
+          <aside id="rpm-ladder" class="rpm-ladder" aria-label="120 BPM Survival Stage Ladder">
+            <div class="ladder-header">MODE</div>
+            <div class="ladder-rungs">
+              <div class="ladder-rung" data-stage="0">
+                <span class="rung-bar"></span>
+                <span class="rung-text">ACTIVE</span>
+              </div>
+              <div class="ladder-rung" data-stage="1">
+                <span class="rung-bar"></span>
+                <span class="rung-text">SNOW DEN</span>
+              </div>
+              <div class="ladder-rung" data-stage="2">
+                <span class="rung-bar"></span>
+                <span class="rung-text">FUR+4"FAT</span>
+              </div>
+              <div class="ladder-rung" data-stage="3">
+                <span class="rung-bar"></span>
+                <span class="rung-text">PAW GRIP</span>
+              </div>
+            </div>
+            <div id="bpm-readout" class="ladder-bpm">BEAT 01</div>
+          </aside>
+
+          <!-- Beat 3 SLEEP Icon + Red X Overlay -->
+          <div id="sleep-badge" class="sleep-badge" hidden>
+            <span class="sleep-moon">☾</span>
+            <span class="sleep-word">SLEEP</span>
+            <span id="sleep-x" class="sleep-x" hidden>✕</span>
+          </div>
+
+          <!-- Dynamic Callout Box Layer -->
+          <div id="callout-layer" class="callout-layer"></div>
+
+          <!-- Compact On-Screen Text Pop + 2-Line Voiceover Caption (Above 320px Bottom Dead Zone) -->
+          <div id="headline-pop" class="headline-pop"></div>
+          <div id="vo-caption" class="vo-caption"></div>
+
+          <!-- Beat Pulse Dot (Inside Safe Zone) -->
+          <div id="beat-dot" class="beat-dot" title="120 BPM Beat Sync"></div>
+        </div>
+
+          <!-- Clean Mode Exit Button -->
+        <button
+          id="exit-clean-btn"
+          class="exit-clean-btn"
+          type="button"
+          title="Show Controls (H)"
+        >
+          SHOW UI [H]
+        </button>
+
+        <!-- Render Progress Overlay -->
+        <div id="render-overlay" class="render-overlay" hidden>
+          <div class="render-card">
+            <div id="render-status" class="render-status">RENDERING 1080P...</div>
+            <div class="render-bar-track">
+              <div id="render-bar-fill" class="render-bar-fill"></div>
+            </div>
+            <div id="render-meta" class="render-meta">0.00s / 10.00s</div>
+            <button id="cancel-render-btn" class="ctrl-btn" type="button">CANCEL</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Transport Bar Box (Playback + 120 BPM Scrubber Only) -->
+      <footer id="controls-bar" class="setting-card transport-bar" aria-label="Playback Transport">
+        <div class="transport-row">
+          <button id="play-btn" class="ctrl-btn ctrl-primary" type="button">PAUSE</button>
+          <button id="reset-btn" class="ctrl-btn" type="button" title="Reset to 0.00s">0.0s</button>
+
+          <div class="scrub-wrap">
+            <input
+              id="scrub-slider"
+              class="scrub-slider"
+              type="range"
+              min="0"
+              max="10"
+              step="0.01"
+              value="0"
+              aria-label="Timeline Scrub (0 to 10 seconds)"
+            />
+            <div id="beat-ticks" class="beat-ticks" aria-hidden="true"></div>
+          </div>
+
+          <div id="time-readout" class="time-readout">00.00s · B01</div>
+        </div>
+      </footer>
+      </div>
+
+      <!-- Column 2: Structured Setting Boxes (Stage/Export + Text Overlay Layers) -->
+      <section id="settings-column" class="settings-column" aria-label="Studio Settings">
+        <!-- Box 1: Stage & Video Render Settings -->
+        <div class="setting-card">
+          <div class="card-header">
+            <span class="card-title">STAGE &amp; AUDIO</span>
+            <span class="card-badge">120 BPM</span>
+          </div>
+          <div class="card-grid-2">
+            <button
+              id="audio-btn"
+              class="ctrl-btn toggle-card is-active"
+              type="button"
+              title="Toggle 120 BPM Musical Chiptune & SFX (M)"
+            >
+              <span class="status-led"></span>
+              <span>SFX ON</span>
+            </button>
+            <button
+              id="clean-btn"
+              class="ctrl-btn toggle-card"
+              type="button"
+              title="Toggle Clean Canvas Mode for Screen Recording (H)"
+            >
+              <span class="status-led"></span>
+              <span>CLEAN [H]</span>
+            </button>
+            <button
+              id="safe-zone-btn"
+              class="ctrl-btn toggle-card"
+              type="button"
+              title="Toggle Reels 996x1400 Safe Zone Guide"
+            >
+              <span class="status-led"></span>
+              <span>SAFE ZONE</span>
+            </button>
+            <button
+              id="toggle-chat-btn"
+              class="ctrl-btn toggle-card is-active"
+              type="button"
+              title="Show/Hide Antigravity Chat Panel"
+            >
+              <span class="status-led"></span>
+              <span>AG CHAT</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Box 2: Video Render / Export Box -->
+        <div class="setting-card">
+          <div class="card-header">
+            <span class="card-title">VIDEO RENDER</span>
+            <span class="card-badge">9:16 MP4/WEBM</span>
+          </div>
+          <div class="res-grid" role="radiogroup" aria-label="Render Resolution">
+            <button class="ctrl-btn res-btn" data-res="720p" type="button">
+              <span class="res-name">720P</span>
+              <span class="res-dim">720×1280</span>
+            </button>
+            <button class="ctrl-btn res-btn is-active" data-res="1080p" type="button">
+              <span class="res-name">1080P</span>
+              <span class="res-dim">1080×1920</span>
+            </button>
+            <button class="ctrl-btn res-btn" data-res="2k" type="button">
+              <span class="res-name">2K</span>
+              <span class="res-dim">1440×2560</span>
+            </button>
+          </div>
+          <button
+            id="render-btn"
+            class="ctrl-btn ctrl-render full-btn"
+            type="button"
+            title="Render 10s 9:16 Video with Active HUD & Audio"
+          >
+            RENDER VIDEO ▶
+          </button>
+        </div>
+
+        <!-- Box 3: Individual Text & HUD Overlay Toggles -->
+        <div class="setting-card">
+          <div class="card-header">
+            <span class="card-title">TEXT &amp; HUD LAYERS</span>
+            <button
+              id="toggle-all-text-btn"
+              class="ctrl-btn mini-btn"
+              type="button"
+              title="Toggle all text layers on/off"
+            >
+              ALL OFF
+            </button>
+          </div>
+          <div class="card-grid-2" aria-label="Individual Text Layer Toggles">
+            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="banner" type="button">
+              <span class="status-led"></span><span>BANNER</span>
+            </button>
+            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="speed" type="button">
+              <span class="status-led"></span><span>SPEED</span>
+            </button>
+            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="temp" type="button">
+              <span class="status-led"></span><span>TEMP</span>
+            </button>
+            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="pop" type="button">
+              <span class="status-led"></span><span>POP TEXT</span>
+            </button>
+            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="sleep" type="button">
+              <span class="status-led"></span><span>SLEEP ✕</span>
+            </button>
+            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="ladder" type="button">
+              <span class="status-led"></span><span>LADDER</span>
+            </button>
+            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="callout" type="button">
+              <span class="status-led"></span><span>CALLOUT</span>
+            </button>
+            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="captions" type="button">
+              <span class="status-led"></span><span>CAPTIONS</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 3: Antigravity IDE Model/Quota Box + Live Topic Chat Box -->
+      <aside id="ag-chat-panel" class="ag-column" aria-label="Antigravity IDE Studio">
+        <!-- Box 4: Antigravity IDE Model List, Active Model & Quota -->
+        <div class="setting-card ag-model-card">
+          <div class="card-header">
+            <div class="ag-title-wrap">
+              <span id="ag-status-dot" class="ag-dot"></span>
+              <span class="card-title">ANTIGRAVITY IDE</span>
+            </div>
+            <div class="ag-header-actions">
+              <button id="ag-open-app-btn" class="ctrl-btn mini-btn" type="button" title="Open Antigravity IDE">
+                OPEN IDE
+              </button>
+              <button id="ag-hide-btn" class="ctrl-btn mini-btn" type="button" title="Hide Antigravity Panel">×</button>
+            </div>
+          </div>
+
+          <div class="sub-box ag-current-box">
+            <div class="ag-kv-row">
+              <span class="ag-kv-key">ACTIVE</span>
+              <span id="ag-current-model" class="ag-kv-val is-amber">Gemini 4 Hydrogen (High)</span>
+            </div>
+            <div class="ag-kv-row">
+              <span class="ag-kv-key">DISPATCH</span>
+              <span id="ag-dispatch-badge" class="ag-kv-val is-cyan">PRO</span>
+            </div>
+          </div>
+
+          <div id="ag-model-list" class="ag-model-list" aria-label="Antigravity IDE Model List"></div>
+
+          <div class="sub-box ag-quota-box">
+            <div class="ag-kv-row">
+              <span class="ag-kv-key">IDE TASKS</span>
+              <span id="ag-quota-tasks" class="ag-kv-val">Checking...</span>
+            </div>
+            <div id="ag-quota-note" class="ag-quota-note">
+              Quota %: Antigravity IDE → Settings &gt; Models &amp; Usage
+            </div>
+          </div>
+        </div>
+
+        <!-- Box 5: Antigravity IDE Live Topic Chat -->
+        <div class="setting-card ag-chat-box">
+          <div class="card-header">
+            <span class="card-title">IDE TOPIC CHAT</span>
+            <span class="card-badge">LIVE BRIDGE</span>
+          </div>
+
+          <div class="sub-box ag-mode-row">
+            <button class="ctrl-btn ag-mode-btn is-active" data-ag-mode="new_topic" type="button">
+              NEW TOPIC
+            </button>
+            <button class="ctrl-btn ag-mode-btn" data-ag-mode="refine" type="button">
+              EDIT SCENE
+            </button>
+            <select id="ag-model-select" class="ctrl-select" aria-label="Antigravity Dispatch Model">
+              <option value="pro" selected>PRO</option>
+              <option value="flash">FLASH</option>
+              <option value="flash_lite">FLASH LITE</option>
+            </select>
+          </div>
+
+          <div class="sub-box ag-presets-row">
+            <span class="ag-presets-label">SAMPLES:</span>
+            <button class="ag-chip" data-topic="How honeybees cool their hive with water evaporation and wing fanning" type="button">
+              Honeybee Cooling
+            </button>
+            <button class="ag-chip" data-topic="How a submarine uses ballast tanks to dive and surface" type="button">
+              Submarine Ballast
+            </button>
+            <button class="ag-chip" data-topic="How a mechanical watch escapement keeps exact time" type="button">
+              Watch Escapement
+            </button>
+          </div>
+
+          <div id="ag-chat-log" class="ag-chat-log" aria-live="polite">
+            <div class="ag-msg ag-msg-sys">
+              <div class="ag-msg-role">ANTIGRAVITY IDE</div>
+              <div class="ag-msg-text">
+                Paste any topic or edit request below and press START. Launches a live Antigravity IDE task on this workspace using pixel_explainer_style.md and auto-reloads when done.
+              </div>
+            </div>
+          </div>
+
+          <div class="sub-box ag-compose">
+            <div class="ag-options-row">
+              <label class="ag-check">
+                <input id="ag-redirect-chk" type="checkbox" checked />
+                <span>Redirect to Antigravity IDE</span>
+              </label>
+              <label class="ag-check">
+                <input id="ag-autoreload-chk" type="checkbox" checked />
+                <span>Auto-reload when done</span>
+              </label>
+            </div>
+            <textarea
+              id="ag-topic-input"
+              class="ag-textarea"
+              rows="2"
+              placeholder="Paste any topic (e.g. 'How lightning forms') or scene edit instruction..."
+            ></textarea>
+            <div class="ag-compose-actions">
+              <button id="ag-reload-btn" class="ctrl-btn" type="button" title="Reload Scene Now">
+                RELOAD
+              </button>
+              <button id="ag-start-btn" class="ctrl-btn ctrl-primary ag-start-btn" type="button">
+                START ▶
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

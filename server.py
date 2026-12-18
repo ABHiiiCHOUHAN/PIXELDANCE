@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Local HTTP static + Antigravity ConversationService bridge for Pixel Reels."""
+from __future__ import annotations
+
+import ipaddress
+import json
+import mimetypes
+import os
+import socket
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).parent.resolve()
+PORT = int(os.environ.get("PIXEL_REELS_PORT", "4173"))
+
+LS_ADDRESS = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
+CSRF_TOKEN = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
+PROJECT_ID = os.environ.get("ANTIGRAVITY_PROJECT_ID", "").strip()
+
+ALLOWED_MODELS = {"pro", "flash", "flash_lite"}
+CURRENT_SESSION_MODEL = "Gemini 4 Hydrogen (High)"
+
+MODEL_CATALOG = [
+    {
+        "id": "hydrogen",
+        "name": "Gemini 4 Hydrogen (High)",
+        "dispatch": "flash",
+        "tier": "All Plans",
+        "role": "Current session model · Fast, quota-efficient",
+        "current": True,
+    },
+    {
+        "id": "neon",
+        "name": "Gemini 4 Neon",
+        "dispatch": "pro",
+        "tier": "Pro / Ultra / Team",
+        "role": "Frontier reasoning & multi-step 3D builds",
+        "current": False,
+    },
+    {
+        "id": "carbon",
+        "name": "Gemini 4 Carbon",
+        "dispatch": "pro",
+        "tier": "Pro / Ultra / Team",
+        "role": "Deep architecture & complex refactors",
+        "current": False,
+    },
+    {
+        "id": "flash_lite",
+        "name": "Gemini Flash Lite",
+        "dispatch": "flash_lite",
+        "tier": "All Plans",
+        "role": "Ultra-lightweight quick edits",
+        "current": False,
+    },
+]
+
+
+def open_antigravity_ide() -> None:
+    """Bring Antigravity IDE to the foreground on macOS (fallback to Antigravity)."""
+    res = subprocess.run(["open", "-a", "Antigravity IDE"], capture_output=True)
+    if res.returncode != 0:
+        subprocess.Popen(["open", "-a", "Antigravity"])
+
+
+def call_antigravity(method: str, payload: dict) -> dict:
+    """Invoke Connect HTTP+JSON ConversationService method on the local Antigravity server."""
+    if not LS_ADDRESS or not CSRF_TOKEN:
+        raise RuntimeError(
+            "Antigravity bridge environment variables are not available in this server process."
+        )
+    url = f"http://{LS_ADDRESS}/product.v1.ConversationService/{method}"
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Connect-Protocol-Version": "1",
+            "x-antigravity-csrf-token": CSRF_TOKEN,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Antigravity HTTP {exc.code}: {detail[:240]}") from exc
+    except Exception as exc:
+        raise RuntimeError(f"Antigravity connection error: {exc}") from exc
+
+
+def serialize_conversation(conv: dict) -> dict:
+    """Return safe, non-sensitive conversation summary fields for the browser UI."""
+    ann = conv.get("annotations") or {}
+    st = conv.get("state") or {}
+    return {
+        "id": conv.get("id", ""),
+        "title": ann.get("title") or st.get("summary") or "Untitled Task",
+        "summary": st.get("summary") or "",
+        "runState": st.get("runState") or "RUN_STATE_IDLE",
+        "updateTime": st.get("updateTime") or "",
+    }
+
+
+def build_agent_prompt(topic: str, mode: str) -> str:
+    """Build a structured workspace prompt anchored to pixel_explainer_style.md."""
+    if mode == "refine":
+        return (
+            f"In the workspace {ROOT_DIR}, apply this edit request to the live Pixel 3D Explainer "
+            f"(`index.html`, `src/styles.css`, `src/main.js`), following `pixel_explainer_style.md` "
+            f"and preserving the 120 BPM timeline, Instagram Reels 996x1400 safe zones, individual text "
+            f"toggles, 720p/1080p/2K video renderer, and Antigravity chat bridge:\n\n"
+            f"USER REQUEST:\n{topic}"
+        )
+
+    return (
+        f"In the workspace {ROOT_DIR}, rebuild the 10-second vertical (9:16, 1080x1920) Three.js "
+        f"Pixel 3D Explainer web demo in `index.html`, `src/styles.css`, and `src/main.js` to explain "
+        f"the following new topic:\n\n"
+        f"TOPIC: {topic}\n\n"
+        f"Follow `pixel_explainer_style.md` as a 1:1 technical and aesthetic spec:\n"
+        f"- Renderer: WebGLRenderer (antialias: false) + RenderPixelatedPass(4) (270x480 internal grid, "
+        f"1px outlines) + 3-band NearestFilter MeshToonMaterial + Bayer dither/halftone/dot/star textures.\n"
+        f"- Framing & Environment: Detailed multi-part 3D cutaway scene centered inside the Instagram Reels "
+        f"996x1400 safe zone (do not zoom too close), rich surrounding environment, zero mesh clipping.\n"
+        f"- 120 BPM Sync: Deterministic 0.0s-10.0s (Beats 1-20, 0.5s beats) timeline with beat-synced cuts, "
+        f"part highlights, 3D-projected leader-line callouts, 2-line voiceover captions above the 320px bottom "
+        f"dead zone, large top topic title, compact mode ladder, and 120 BPM musical chiptune + SFX synth.\n"
+        f"- Keep all existing controls intact: play/pause/scrub, Clean Mode (H), individual text layer toggles, "
+        f"Safe Zone guide, 720p/1080p/2K video renderer, and the Antigravity Topic Chat bridge.\n"
+        f"- Verify syntax with `node --check src/main.js` after editing."
+    )
+
+
+class DualStackServer(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
+ALLOWED_HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}", f"[::1]:{PORT}"}
+ALLOWED_ORIGINS = {f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}", f"http://[::1]:{PORT}"}
+
+
+class PixelReelsHandler(BaseHTTPRequestHandler):
+    def _send_security_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "no-referrer")
+
+    def _ensure_local_origin(self, require_post_guard: bool = False) -> bool:
+        raw_ip = self.client_address[0].split("%")[0]
+        is_loop = False
+        try:
+            addr = ipaddress.ip_address(raw_ip)
+            if addr.ipv4_mapped:
+                addr = addr.ipv4_mapped
+            is_loop = addr.is_loopback
+        except ValueError:
+            is_loop = False
+
+        if not is_loop:
+            self.send_error(403, "Loopback access only")
+            return False
+
+        host = (self.headers.get("Host") or "").strip()
+        if host and host not in ALLOWED_HOSTS:
+            self.send_error(403, "Invalid Host header")
+            return False
+
+        if require_post_guard:
+            origin = (self.headers.get("Origin") or "").strip()
+            if origin and origin not in ALLOWED_ORIGINS:
+                self.send_error(403, "Cross-origin POST rejected")
+                return False
+            if self.headers.get("X-PixelDance-Client") != "1":
+                self.send_error(403, "Missing anti-CSRF header")
+                return False
+
+        return True
+
+    def log_message(self, format: str, *args) -> None:
+        # Keep logs concise without leaking request bodies
+        sys.stderr.write(f"[server] {self.address_string()} - {format % args}\n")
+
+    def _send_json(self, status: int, payload: dict) -> None:
+        data = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self._send_security_headers()
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _read_json_body(self) -> dict:
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0 or length > 65536:
+            raise ValueError("Invalid request body size.")
+        raw = self.rfile.read(length)
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self) -> None:
+        if not self._ensure_local_origin(require_post_guard=False):
+            return
+        parsed = urllib.parse.urlparse(self.path)
+
+        if parsed.path == "/api/antigravity/health":
+            connected = bool(LS_ADDRESS and CSRF_TOKEN)
+            recent = []
+            running_count = 0
+            error = None
+            if connected:
+                try:
+                    res = call_antigravity(
+                        "ListConversations",
+                        {"pageSize": 20, **({"projectId": PROJECT_ID} if PROJECT_ID else {})},
+                    )
+                    all_convs = [serialize_conversation(c) for c in res.get("conversations", [])]
+                    running_count = sum(1 for c in all_convs if c["runState"] == "RUN_STATE_RUNNING")
+                    recent = all_convs[:6]
+                except Exception as exc:
+                    connected = False
+                    error = str(exc)
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "connected": connected,
+                    "projectLinked": bool(PROJECT_ID),
+                    "currentModel": CURRENT_SESSION_MODEL,
+                    "models": MODEL_CATALOG,
+                    "quota": {
+                        "liveApiAvailable": False,
+                        "runningTasks": running_count,
+                        "projectConversations": len(recent),
+                        "note": "Check exact % in Antigravity IDE -> Settings > Models & Usage",
+                    },
+                    "recent": recent,
+                    **({"error": error} if error else {}),
+                },
+            )
+            return
+
+        if parsed.path == "/api/antigravity/status":
+            qs = urllib.parse.parse_qs(parsed.query)
+            conv_id = (qs.get("id") or [""])[0].strip()
+            if not conv_id:
+                self._send_json(400, {"ok": False, "error": "Missing conversation id."})
+                return
+            try:
+                conv = call_antigravity("GetConversation", {"conversationId": conv_id})
+                self._send_json(200, {"ok": True, "conversation": serialize_conversation(conv)})
+            except Exception as exc:
+                self._send_json(502, {"ok": False, "error": str(exc)})
+            return
+
+        # Serve static files strictly under ROOT_DIR (block dotfiles & private dirs)
+        rel = urllib.parse.unquote(parsed.path.lstrip("/"))
+        if not rel or rel == "/":
+            rel = "index.html"
+        parts = Path(rel).parts
+        if any(p.startswith(".") or p.startswith(":") for p in parts):
+            self.send_error(403, "Forbidden")
+            return
+        target = (ROOT_DIR / rel).resolve()
+        if ROOT_DIR not in target.parents and target != ROOT_DIR:
+            self.send_error(403, "Forbidden")
+            return
+        if not target.is_file():
+            self.send_error(404, "Not Found")
+            return
+
+        mime, _ = mimetypes.guess_type(str(target))
+        data = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", mime or "application/octet-stream")
+        self.send_header("Cache-Control", "no-store")
+        self._send_security_headers()
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self) -> None:
+        if not self._ensure_local_origin(require_post_guard=True):
+            return
+        parsed = urllib.parse.urlparse(self.path)
+
+        if parsed.path == "/api/antigravity/start":
+            try:
+                body = self._read_json_body()
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
+                return
+
+            topic = str(body.get("topic") or "").strip()
+            if not topic or len(topic) > 8000:
+                self._send_json(400, {"ok": False, "error": "Please enter a topic or edit prompt (1-8000 chars)."})
+                return
+
+            mode = "refine" if body.get("mode") == "refine" else "new_topic"
+            model = body.get("model") if body.get("model") in ALLOWED_MODELS else "pro"
+            short_title = topic.splitlines()[0][:56]
+            title = (f"Edit: {short_title}" if mode == "refine" else f"Pixel Reel: {short_title}").strip()
+
+            payload = {
+                "title": title,
+                "model": model,
+                "tags": ["pixel-reels-ui"],
+                "prompt": [{"text": build_agent_prompt(topic, mode)}],
+            }
+            if PROJECT_ID:
+                payload["projectId"] = PROJECT_ID
+
+            try:
+                res = call_antigravity("CreateConversation", payload)
+                conv = serialize_conversation(res.get("conversation") or {})
+                if body.get("redirectApp"):
+                    open_antigravity_ide()
+                self._send_json(200, {"ok": True, "conversation": conv})
+            except Exception as exc:
+                self._send_json(502, {"ok": False, "error": str(exc)})
+            return
+
+        if parsed.path == "/api/antigravity/focus":
+            try:
+                open_antigravity_ide()
+                self._send_json(200, {"ok": True})
+            except Exception as exc:
+                self._send_json(500, {"ok": False, "error": str(exc)})
+            return
+
+        self.send_error(404, "Not Found")
+
+
+if __name__ == "__main__":
+    server = DualStackServer(("::", PORT), PixelReelsHandler)
+    print(f"Serving Pixel Reels + Antigravity bridge on http://localhost:{PORT}/", flush=True)
+    server.serve_forever()

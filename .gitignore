@@ -1,0 +1,20 @@
+# macOS & OS artifacts
+.DS_Store
+Thumbs.db
+
+# Environment & credentials
+.env
+.env.*
+*.pem
+*.key
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local reference videos, exported renders, and agent skill caches
+:references/
+references/
+.agents/
+*.mp4
+*.webm
