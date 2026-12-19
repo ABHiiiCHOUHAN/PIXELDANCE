@@ -1,0 +1,342 @@
+{
+  "schema": "pixeldance.pdpv.v1",
+  "id": "titanic-1912",
+  "name": "RMS Titanic 1912 (30s Portrait Reel)",
+  "bpm": 120,
+  "duration": 30,
+  "topicBanner": "RMS TITANIC \u00b7 1912",
+  "scene": {
+    "id": "titanic-1912",
+    "rigs": [
+      "bow-reveal",
+      "gala",
+      "cruise",
+      "impact",
+      "evacuation",
+      "breakup",
+      "freezing",
+      "sinking",
+      "wreck"
+    ],
+    "timelineSegments": [
+      {
+        "start": 0,
+        "end": 3,
+        "rig": "bow-reveal",
+        "mode": "THE SHIP"
+      },
+      {
+        "start": 3,
+        "end": 6.5,
+        "rig": "gala",
+        "mode": "GALA"
+      },
+      {
+        "start": 6.5,
+        "end": 9.5,
+        "rig": "cruise",
+        "mode": "CRUISING"
+      },
+      {
+        "start": 9.5,
+        "end": 12.5,
+        "rig": "impact",
+        "mode": "IMPACT"
+      },
+      {
+        "start": 12.5,
+        "end": 16,
+        "rig": "evacuation",
+        "mode": "EVACUATION"
+      },
+      {
+        "start": 16,
+        "end": 19.5,
+        "rig": "breakup",
+        "mode": "BREAKUP"
+      },
+      {
+        "start": 19.5,
+        "end": 23,
+        "rig": "freezing",
+        "mode": "FREEZING"
+      },
+      {
+        "start": 23,
+        "end": 26.5,
+        "rig": "sinking",
+        "mode": "SINKING"
+      },
+      {
+        "start": 26.5,
+        "end": 30,
+        "rig": "wreck",
+        "mode": "WRECK"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-19T21:02:21.942038+00:00",
+  "settings": {
+    "audioEnabled": true,
+    "renderResolution": "2k",
+    "pixelStyle": "pixel-explainer",
+    "safeZoneVisible": false,
+    "layerVisibility": {
+      "banner": true,
+      "speed": false,
+      "temp": false,
+      "pop": true,
+      "sleep": false,
+      "ladder": false,
+      "callout": false,
+      "captions": true
+    },
+    "textTransforms": {
+      "banner": {
+        "scale": 1.45,
+        "x": 3,
+        "y": 6,
+        "textOpacity": 1,
+        "boxOpacity": 0
+      },
+      "speed": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "temp": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "pop": {
+        "scale": 1.55,
+        "x": 2,
+        "y": 1,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "sleep": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "ladder": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "callout": {
+        "scale": 1.1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "captions": {
+        "scale": 1.75,
+        "x": 4,
+        "y": -3,
+        "textOpacity": 1,
+        "boxOpacity": 0.35
+      }
+    }
+  },
+  "storyboard": {
+    "voiceoverCues": [
+      {
+        "start": 0,
+        "end": 3,
+        "lines": [
+          "April 1912. The largest",
+          "luxury liner ever built."
+        ]
+      },
+      {
+        "start": 3,
+        "end": 6.5,
+        "lines": [
+          "Gold, fine wine, and chandeliers\u2014",
+          "no expense was spared."
+        ]
+      },
+      {
+        "start": 6.5,
+        "end": 9.5,
+        "lines": [
+          "Full speed through",
+          "a freezing Arctic night."
+        ]
+      },
+      {
+        "start": 9.5,
+        "end": 12.5,
+        "lines": [
+          "A hidden wall of ice",
+          "tears open the starboard bow."
+        ]
+      },
+      {
+        "start": 12.5,
+        "end": 16,
+        "lines": [
+          "Flares light the sky\u2014",
+          "there aren't enough lifeboats."
+        ]
+      },
+      {
+        "start": 16,
+        "end": 19.5,
+        "lines": [
+          "Lights flicker dead",
+          "as the hull snaps in two."
+        ]
+      },
+      {
+        "start": 19.5,
+        "end": 23,
+        "lines": [
+          "In sub-freezing 28\u00b0F water,",
+          "survival lasted minutes."
+        ]
+      },
+      {
+        "start": 23,
+        "end": 26.5,
+        "lines": [
+          "Both halves descend",
+          "into the crushing dark."
+        ]
+      },
+      {
+        "start": 26.5,
+        "end": 30,
+        "lines": [
+          "Silent on the seabed\u2014",
+          "12,500 feet below."
+        ]
+      }
+    ],
+    "popCues": [
+      {
+        "start": 0,
+        "end": 3,
+        "chips": [
+          {
+            "text": "RMS TITANIC",
+            "cls": ""
+          },
+          {
+            "text": "APRIL 1912",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 3,
+        "end": 6.5,
+        "chips": [
+          {
+            "text": "FIRST-CLASS GALA",
+            "cls": ""
+          },
+          {
+            "text": "GOLD & WINE",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 6.5,
+        "end": 9.5,
+        "chips": [
+          {
+            "text": "APRIL 14 \u00b7 11:39 PM",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 9.5,
+        "end": 12.5,
+        "chips": [
+          {
+            "text": "11:40 PM \u00b7 IMPACT",
+            "cls": "is-coral"
+          }
+        ]
+      },
+      {
+        "start": 12.5,
+        "end": 16,
+        "chips": [
+          {
+            "text": "1:15 AM",
+            "cls": ""
+          },
+          {
+            "text": "NOT ENOUGH LIFEBOATS",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 16,
+        "end": 19.5,
+        "chips": [
+          {
+            "text": "2:18 AM \u00b7 BREAKUP",
+            "cls": "is-coral"
+          }
+        ]
+      },
+      {
+        "start": 19.5,
+        "end": 23,
+        "chips": [
+          {
+            "text": "28\u00b0F WATER",
+            "cls": "is-cyan"
+          },
+          {
+            "text": "FREEZING COLD",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 23,
+        "end": 26.5,
+        "chips": [
+          {
+            "text": "2:20 AM",
+            "cls": "is-black"
+          },
+          {
+            "text": "~1,500+ LOST",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 26.5,
+        "end": 30,
+        "chips": [
+          {
+            "text": "12,500 FT BELOW",
+            "cls": "is-cyan"
+          }
+        ]
+      }
+    ],
+    "calloutCues": []
+  }
+}
