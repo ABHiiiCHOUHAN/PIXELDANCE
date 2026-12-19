@@ -25,7 +25,7 @@
 - **`720P` / `1080P` / `2K` Video Render (`MediaRecorder`):**
   - Composites the nearest-neighbor upscaled WebGL stage, active HUD/captions, and `120 BPM` WebAudio soundtrack into a downloadable `.mp4` or `.webm` at `720×1280`, `1080×1920`, or `1440×2560`.
 - **Antigravity IDE Live Bridge (`server.py`):**
-  - Displays current session model (`Gemini 4 Hydrogen (High)`), selectable model catalog, live workspace task counts, and a live topic chat box that launches Antigravity IDE tasks directly in this workspace using [`pixel_explainer_style.md`](./pixel_explainer_style.md).
+  - Displays current session model (`Gemini 4 Hydrogen (High)`), selectable model catalog, live workspace task counts, and a live topic chat box that launches Antigravity IDE tasks directly in this workspace using [`docs/styles/pixel_explainer_style.md`](./docs/styles/pixel_explainer_style.md).
 
 ---
 
@@ -77,9 +77,27 @@ python3 -m http.server 4173
 
 ## Project Structure
 
-- [`index.html`](./index.html) — 3-column Studio layout, `9:16` stage, HUD layers, setting cards, and Antigravity IDE panel
-- [`src/styles.css`](./src/styles.css) — Pixel-art Studio styling, safe-zone overlays, and responsive layout
-- [`src/main.js`](./src/main.js) — Three.js scene rigs, `RenderPixelatedPass`, Bayer/halftone shaders, `120 BPM` audio synth, `720p`/`1080p`/`2K` exporter, and chat client
-- [`server.py`](./server.py) — Hardened loopback-only static + Antigravity `ConversationService` bridge
-- [`pixel_explainer_style.md`](./pixel_explainer_style.md) — Complete visual, shader, safe-zone, and `120 BPM` timing blueprint
+```text
+PIXEL REELS/
+├── index.html          # 3-column Studio layout, 9:16 stage, HUD layers, and Antigravity IDE panel
+├── server.py           # Hardened loopback-only static + Antigravity ConversationService bridge
+├── assets/             # Logos and static media
+├── projects/           # Saved .pdpv project files
+├── docs/styles/        # Generation style blueprints (.md)
+└── src/
+    ├── main.js         # Three.js engine, post-processing, 120 BPM audio synth, video exporter
+    ├── pdpv.js         # Project schema & validator
+    ├── ui/styles.css   # Pixel-art Studio styling & safe-zone overlays
+    ├── builders/       # 3D world builders
+    ├── director/       # Deterministic timeline & beat choreography
+    ├── scenes/         # Scene modules for the main engine
+    ├── reels/          # Standalone full-reel engines (e.g. volcanoCartoon)
+    ├── shaders/        # Shared pixel & volumetric shaders
+    └── styles/         # Style registry (pixelStyles.js)
+```
+
+Key links:
+- [`docs/styles/pixel_explainer_style.md`](./docs/styles/pixel_explainer_style.md) — Complete visual, shader, safe-zone, and `120 BPM` timing blueprint
+- [`docs/styles/studio_variable_pixel_style.md`](./docs/styles/studio_variable_pixel_style.md) — HD Variable Pixel blueprint
+- [`docs/styles/3d_cartoon_style.md`](./docs/styles/3d_cartoon_style.md) — 3D Cartoon (AgX PBR) blueprint
 - [`SECURITY.md`](./SECURITY.md) — Threat model and security controls

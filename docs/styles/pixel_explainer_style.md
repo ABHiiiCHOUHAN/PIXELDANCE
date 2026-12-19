@@ -107,7 +107,7 @@ Every major camera cut, zoom impulse, callout box pop-in, and part highlight tri
 
 ## 5. Production Reels Standard (Safe Zones, Textures, Framing & Musical Audio)
 
-Synthesized production overrides implemented in `index.html` / `src/main.js` / `src/styles.css`:
+Synthesized production overrides implemented in `index.html` / `src/main.js` / `src/ui/styles.css`:
 
 ### A. Instagram Reels Safe Zone (`1080×1920` Canvas → `996×1400` Safe Area)
 

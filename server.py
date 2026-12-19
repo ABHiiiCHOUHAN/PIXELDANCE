@@ -30,9 +30,9 @@ PROJECT_ID = os.environ.get("ANTIGRAVITY_PROJECT_ID", "").strip()
 
 ALLOWED_MODELS = {"pro", "flash", "flash_lite"}
 ALLOWED_STYLES = {
-    "pixel-explainer": "pixel_explainer_style.md",
-    "hd-variable-pixel": "studio_variable_pixel_style.md",
-    "3d-cartoon": "3d_cartoon_style.md",
+    "pixel-explainer": "docs/styles/pixel_explainer_style.md",
+    "hd-variable-pixel": "docs/styles/studio_variable_pixel_style.md",
+    "3d-cartoon": "docs/styles/3d_cartoon_style.md",
 }
 DEFAULT_STYLE = "pixel-explainer"
 CURRENT_SESSION_MODEL = "Gemini 4 Hydrogen (High)"

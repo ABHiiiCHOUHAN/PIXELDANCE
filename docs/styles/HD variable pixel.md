@@ -3,8 +3,8 @@
 General-purpose production specification for building **realistic-yet-pixelated cinematic 9:16 vertical videos** from scratch code in Three.js (`hd-variable-pixel`). Synthesized from live testing, visual inspection, and export parity fixes in PIXELDANCE Studio.
 
 > **Companion files:**
-> - [studio_variable_pixel_style.md](file:///Users/abhiii/Documents/web_dev_draft/VIDEO%20SKILL/PIXEL%20REELS/studio_variable_pixel_style.md) (short summary linked by the Studio UI)
-> - [pixel_explainer_style.md](file:///Users/abhiii/Documents/web_dev_draft/VIDEO%20SKILL/PIXEL%20REELS/pixel_explainer_style.md) (classic uniform `270×480` cutaway style)
+> - [studio_variable_pixel_style.md](file:///Users/abhiii/Documents/web_dev_draft/VIDEO%20SKILL/PIXEL%20REELS/docs/styles/studio_variable_pixel_style.md) (short summary linked by the Studio UI)
+> - [pixel_explainer_style.md](file:///Users/abhiii/Documents/web_dev_draft/VIDEO%20SKILL/PIXEL%20REELS/docs/styles/pixel_explainer_style.md) (classic uniform `270×480` cutaway style)
 
 ---
 

@@ -6,9 +6,8 @@
  * They do NOT apply post-process overlays on top of existing scenes.
  *
  * Future draft blueprints (not yet wired until references are added):
- * - 3d_cartoon_style.md
- * - 2d_animation_infographic_style.md
- * - 2d_explainer_style.md
+ * - docs/styles/2d_animation_infographic_style.md
+ * - docs/styles/2d_explainer_style.md
  */
 
 export const DEFAULT_PIXEL_STYLE_ID = "pixel-explainer";
@@ -34,14 +33,14 @@ export const PIXEL_STYLES = [
     id: "pixel-explainer",
     label: "Pixel Explainer (3D Cutaway)",
     badge: "PIXEL_EXPLAINER.MD",
-    blueprint: "pixel_explainer_style.md",
+    blueprint: "docs/styles/pixel_explainer_style.md",
     description: "Original 270×480 RenderPixelatedPass, 1px outlines, 3-band toon & Bayer dither.",
   },
   {
     id: "hd-variable-pixel",
     label: "HD Variable Pixel (Studio)",
     badge: "HD_STUDIO.MD",
-    blueprint: "studio_variable_pixel_style.md",
+    blueprint: "docs/styles/studio_variable_pixel_style.md",
     description: "256/128/64 per-object density, 50% tex, ACESFilmic, FBM smoke & smooth 60fps.",
     spec: STUDIO_VARIABLE_PIXEL_SPEC,
   },
@@ -49,7 +48,7 @@ export const PIXEL_STYLES = [
     id: "3d-cartoon",
     label: "3D Cartoon (AgX PBR)",
     badge: "3D_CARTOON.MD",
-    blueprint: "3d_cartoon_style.md",
+    blueprint: "docs/styles/3d_cartoon_style.md",
     description: "Antialiased AgXToneMapping, MeshPhysicalMaterial, Fresnel/SSS, GTAOPass & Bloom.",
   },
 ];

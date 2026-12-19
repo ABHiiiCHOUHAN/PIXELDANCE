@@ -15,7 +15,7 @@ import { createOstrichEggScene } from "./scenes/ostrichEggScene.js";
 import { createRoseLifeScene } from "./scenes/roseLifeScene.js";
 import { createMinutes102Scene } from "./scenes/minutes102Scene.js";
 import { createMinutes24Scene } from "./scenes/minutes24Scene.js";
-import { initVolcanoCartoonReel } from "./volcanoCartoon/volcanoCartoonMain.js";
+import { initVolcanoCartoonReel } from "./reels/volcanoCartoon/volcanoCartoonMain.js";
 import {
   DEFAULT_PIXEL_STYLE_ID,
   PIXEL_STYLES,

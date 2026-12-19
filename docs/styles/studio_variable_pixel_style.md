@@ -1,6 +1,6 @@
 # Studio Variable Pixel Style (`studio_variable_pixel_style.md`)
 
-Saved companion animation style blueprint alongside the original [pixel_explainer_style.md](file:///Users/abhiii/Documents/web_dev_draft/VIDEO%20SKILL/PIXEL%20REELS/pixel_explainer_style.md) cutaway style. Selected from the **NEW VIDEO STYLE** menu in the studio UI (style ID: `hd-variable-pixel` in [pixelStyles.js](file:///Users/abhiii/Documents/web_dev_draft/VIDEO%20SKILL/PIXEL%20REELS/src/styles/pixelStyles.js)).
+Saved companion animation style blueprint alongside the original [pixel_explainer_style.md](file:///Users/abhiii/Documents/web_dev_draft/VIDEO%20SKILL/PIXEL%20REELS/docs/styles/pixel_explainer_style.md) cutaway style. Selected from the **NEW VIDEO STYLE** menu in the studio UI (style ID: `hd-variable-pixel` in [pixelStyles.js](file:///Users/abhiii/Documents/web_dev_draft/VIDEO%20SKILL/PIXEL%20REELS/src/styles/pixelStyles.js)).
 
 Used when generating a **new scene from scratch code** — never as a post-process overlay on existing scenes.
 
