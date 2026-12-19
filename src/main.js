@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { RenderPixelatedPass } from "three/addons/postprocessing/RenderPixelatedPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
@@ -12,6 +13,15 @@ import {
 import { createPolarBearScene } from "./scenes/polarBearScene.js";
 import { createOstrichEggScene } from "./scenes/ostrichEggScene.js";
 import { createRoseLifeScene } from "./scenes/roseLifeScene.js";
+import { createMinutes102Scene } from "./scenes/minutes102Scene.js";
+import { createMinutes24Scene } from "./scenes/minutes24Scene.js";
+import { initVolcanoCartoonReel } from "./volcanoCartoon/volcanoCartoonMain.js";
+import {
+  DEFAULT_PIXEL_STYLE_ID,
+  PIXEL_STYLES,
+  getPixelStyleById,
+  isValidPixelStyleId,
+} from "./styles/pixelStyles.js";
 
 // ============================================================================
 // Constants & Deterministic 120 BPM Master Timeline (Beats synced to Duration)
@@ -19,7 +29,7 @@ import { createRoseLifeScene } from "./scenes/roseLifeScene.js";
 const STAGE_W = 1080;
 const STAGE_H = 1920;
 const PIXEL_SIZE = 4; // 1080x1920 / 4 = 270x480 low-res internal pixel buffer
-let DURATION = 20.0;
+let DURATION = 24.0;
 const BPM = 120;
 const BEAT_SEC = 60 / BPM; // 0.50s per beat
 
@@ -85,6 +95,152 @@ const layerVisibility = {
   captions: true,
 };
 
+const TEXT_TRANSFORM_KEYS = ["banner", "speed", "temp", "pop", "sleep", "ladder", "callout", "captions"];
+function createDefaultTextTransforms() {
+  const out = {};
+  for (const k of TEXT_TRANSFORM_KEYS) {
+    out[k] = { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+  }
+  return out;
+}
+const textTransforms = createDefaultTextTransforms();
+
+const textTargetSelectEl = document.getElementById("text-target-select");
+const textScaleSliderEl = document.getElementById("text-scale-slider");
+const textXSliderEl = document.getElementById("text-x-slider");
+const textYSliderEl = document.getElementById("text-y-slider");
+const textOpacitySliderEl = document.getElementById("text-opacity-slider");
+const boxOpacitySliderEl = document.getElementById("box-opacity-slider");
+const textScaleValEl = document.getElementById("text-scale-val");
+const textXValEl = document.getElementById("text-x-val");
+const textYValEl = document.getElementById("text-y-val");
+const textOpacityValEl = document.getElementById("text-opacity-val");
+const boxOpacityValEl = document.getElementById("box-opacity-val");
+const textResetBtnEl = document.getElementById("text-reset-btn");
+
+const TEXT_TRANSFORM_ELEMENTS = {
+  banner: topicBannerEl,
+  speed: speedPill,
+  temp: telemetryPillEl,
+  pop: headlinePopEl,
+  sleep: sleepBadgeEl,
+  ladder: rpmLadderEl,
+  callout: null, // Applied dynamically to .callout-box each frame
+  captions: voCaptionEl,
+};
+
+function clampTextTransform(raw) {
+  const scale = THREE.MathUtils.clamp(Number(raw?.scale ?? 1) || 1, 0.5, 2.0);
+  const x = THREE.MathUtils.clamp(Number(raw?.x ?? 0) || 0, -45, 45);
+  const y = THREE.MathUtils.clamp(Number(raw?.y ?? 0) || 0, -45, 45);
+  const rawTextOp = raw?.textOpacity;
+  const rawBoxOp = raw?.boxOpacity;
+  const textOpacity = THREE.MathUtils.clamp(
+    rawTextOp === undefined || rawTextOp === null || rawTextOp === "" ? 1 : Number(rawTextOp),
+    0,
+    1,
+  );
+  const boxOpacity = THREE.MathUtils.clamp(
+    rawBoxOp === undefined || rawBoxOp === null || rawBoxOp === "" ? 1 : Number(rawBoxOp),
+    0,
+    1,
+  );
+  return {
+    scale: Number(scale.toFixed(2)),
+    x: Math.round(x),
+    y: Math.round(y),
+    textOpacity: Number.isFinite(textOpacity) ? Number(textOpacity.toFixed(2)) : 1,
+    boxOpacity: Number.isFinite(boxOpacity) ? Number(boxOpacity.toFixed(2)) : 1,
+  };
+}
+
+const TEXT_TRANSFORM_BASE = {
+  banner: "translateX(-50%)",
+  speed: "",
+  temp: "",
+  pop: "translateX(-50%)",
+  sleep: "translate(-50%, -50%)",
+  ladder: "",
+  callout: "translate(-50%, -50%)",
+  captions: "translateX(-50%)",
+};
+
+function applyTransformToElement(el, key) {
+  if (!el) return;
+  const tf = textTransforms[key] || { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+  const base = TEXT_TRANSFORM_BASE[key] || "";
+  // Always clear individual translate/scale properties so CSS never multiplies base translate(-50%) by scale!
+  el.style.translate = "";
+  el.style.scale = "";
+  const isDefaultPos = tf.scale === 1 && tf.x === 0 && tf.y === 0;
+  if (isDefaultPos) {
+    el.style.transform = "";
+  } else {
+    // Right-to-left order matches Canvas withTextTransform: scale around center -> base center offset -> stage % shift
+    el.style.transform = `translate(${tf.x}cqw, ${tf.y}cqh) ${base} scale(${tf.scale})`.replace(/\s+/g, " ").trim();
+  }
+  el.style.setProperty("--hud-text-alpha", String(tf.textOpacity ?? 1));
+  el.style.setProperty("--hud-box-alpha", String(tf.boxOpacity ?? 1));
+}
+
+function applyAllTextTransforms() {
+  for (const key of TEXT_TRANSFORM_KEYS) {
+    if (key === "callout") {
+      const box = calloutLayer.querySelector(".callout-box");
+      if (box) applyTransformToElement(box, "callout");
+    } else {
+      applyTransformToElement(TEXT_TRANSFORM_ELEMENTS[key], key);
+    }
+  }
+}
+
+function syncTextTransformControls() {
+  const key = textTargetSelectEl?.value || "banner";
+  const tf = textTransforms[key] || { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+  if (textScaleSliderEl) textScaleSliderEl.value = String(tf.scale);
+  if (textXSliderEl) textXSliderEl.value = String(tf.x);
+  if (textYSliderEl) textYSliderEl.value = String(tf.y);
+  if (textOpacitySliderEl) textOpacitySliderEl.value = String(tf.textOpacity ?? 1);
+  if (boxOpacitySliderEl) boxOpacitySliderEl.value = String(tf.boxOpacity ?? 1);
+  if (textScaleValEl) textScaleValEl.textContent = `${Math.round(tf.scale * 100)}%`;
+  if (textXValEl) textXValEl.textContent = `${tf.x}%`;
+  if (textYValEl) textYValEl.textContent = `${tf.y}%`;
+  if (textOpacityValEl) textOpacityValEl.textContent = `${Math.round((tf.textOpacity ?? 1) * 100)}%`;
+  if (boxOpacityValEl) boxOpacityValEl.textContent = `${Math.round((tf.boxOpacity ?? 1) * 100)}%`;
+}
+
+if (textTargetSelectEl) {
+  textTargetSelectEl.addEventListener("change", syncTextTransformControls);
+}
+const onTextTransformInput = () => {
+  const key = textTargetSelectEl?.value || "banner";
+  textTransforms[key] = clampTextTransform({
+    scale: textScaleSliderEl?.value,
+    x: textXSliderEl?.value,
+    y: textYSliderEl?.value,
+    textOpacity: textOpacitySliderEl?.value,
+    boxOpacity: boxOpacitySliderEl?.value,
+  });
+  syncTextTransformControls();
+  applyAllTextTransforms();
+  scheduleAutosave();
+};
+if (textScaleSliderEl) textScaleSliderEl.addEventListener("input", onTextTransformInput);
+if (textXSliderEl) textXSliderEl.addEventListener("input", onTextTransformInput);
+if (textYSliderEl) textYSliderEl.addEventListener("input", onTextTransformInput);
+if (textOpacitySliderEl) textOpacitySliderEl.addEventListener("input", onTextTransformInput);
+if (boxOpacitySliderEl) boxOpacitySliderEl.addEventListener("input", onTextTransformInput);
+if (textResetBtnEl) {
+  textResetBtnEl.addEventListener("click", () => {
+    const key = textTargetSelectEl?.value || "banner";
+    textTransforms[key] = { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+    syncTextTransformControls();
+    applyAllTextTransforms();
+    scheduleAutosave();
+  });
+}
+syncTextTransformControls();
+
 const playBtn = document.getElementById("play-btn");
 const resetBtn = document.getElementById("reset-btn");
 const scrubSlider = document.getElementById("scrub-slider");
@@ -96,8 +252,60 @@ const exitCleanBtn = document.getElementById("exit-clean-btn");
 const resBtns = Array.from(document.querySelectorAll(".res-btn"));
 const durBtns = Array.from(document.querySelectorAll(".dur-btn"));
 const durationBadgeEl = document.getElementById("duration-badge");
+const pixelStyleSelectEl = document.getElementById("pixel-style-select");
+const pixelStyleBadgeEl = document.getElementById("pixel-style-badge");
+const pixelStyleDescEl = document.getElementById("pixel-style-desc");
+const LS_PIXEL_STYLE_KEY = "pixeldance_pixel_style_v1";
+let selectedPixelStyle = (() => {
+  try {
+    const saved = localStorage.getItem(LS_PIXEL_STYLE_KEY);
+    return isValidPixelStyleId(saved) ? saved : DEFAULT_PIXEL_STYLE_ID;
+  } catch {
+    return DEFAULT_PIXEL_STYLE_ID;
+  }
+})();
 let selectedRenderRes = "1080p";
 let scheduleAutosave = () => {};
+
+function syncPixelStyleUI() {
+  const styleDef = getPixelStyleById(selectedPixelStyle);
+  if (pixelStyleSelectEl && pixelStyleSelectEl.value !== selectedPixelStyle) {
+    pixelStyleSelectEl.value = selectedPixelStyle;
+  }
+  if (pixelStyleBadgeEl) {
+    pixelStyleBadgeEl.textContent = styleDef.badge;
+  }
+  if (pixelStyleDescEl) {
+    pixelStyleDescEl.textContent = styleDef.description;
+  }
+}
+
+function setPixelStyle(styleId, { persist = true } = {}) {
+  selectedPixelStyle = isValidPixelStyleId(styleId) ? styleId : DEFAULT_PIXEL_STYLE_ID;
+  syncPixelStyleUI();
+  if (persist) {
+    try {
+      localStorage.setItem(LS_PIXEL_STYLE_KEY, selectedPixelStyle);
+    } catch {
+      // Ignore storage quota errors
+    }
+    scheduleAutosave();
+  }
+}
+
+if (pixelStyleSelectEl) {
+  for (const styleDef of PIXEL_STYLES) {
+    const opt = document.createElement("option");
+    opt.value = styleDef.id;
+    opt.textContent = styleDef.label;
+    pixelStyleSelectEl.appendChild(opt);
+  }
+  syncPixelStyleUI();
+  pixelStyleSelectEl.addEventListener("change", (e) => {
+    if (isRenderingVideo) return;
+    setPixelStyle(e.target.value, { persist: true });
+  });
+}
 for (const rb of resBtns) {
   rb.addEventListener("click", () => {
     if (isRenderingVideo) return;
@@ -544,7 +752,8 @@ function createArcadeSkyTexture(w = 270, h = 480) {
   return tex;
 }
 
-scene.background = createArcadeSkyTexture();
+const defaultArcadeSkyTex = createArcadeSkyTexture();
+scene.background = defaultArcadeSkyTex;
 
 // Procedural Nearest-Neighbor Pixel Pattern Textures (Dither, Halftone, Stipple)
 function createPixelPatternTexture(size, drawFn, repeat = 4) {
@@ -593,7 +802,7 @@ const texStippleAsphalt = createPixelPatternTexture(
   6,
 );
 
-const camera = new THREE.PerspectiveCamera(26, STAGE_W / STAGE_H, 0.1, 80);
+const camera = new THREE.PerspectiveCamera(26, STAGE_W / STAGE_H, 0.1, 900);
 
 // 3-Band Stepped Toon Gradient Map (Shadow 0.45, Midtone 0.85, Highlight 1.0)
 const toonSteps = new Uint8Array([115, 217, 255]);
@@ -612,8 +821,9 @@ function makeToonMat(colorHex, extra = {}) {
   });
 }
 
-// Lights tuned for crisp cel-shaded motorcycles & 1px edges
-scene.add(new THREE.HemisphereLight(0xffffff, 0x3b5880, 1.35));
+// Lights tuned for crisp cel-shaded scenes & dynamic per-clip weather mood overrides
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3b5880, 1.35);
+scene.add(hemiLight);
 
 const keyLight = new THREE.DirectionalLight(0xfffaf0, 2.25);
 keyLight.position.set(4.5, 8.0, 6.0);
@@ -629,10 +839,14 @@ scene.add(bikeRoot);
 const actionPointLight = new THREE.PointLight(PALETTE.amber, 0, 5.5, 1.4);
 bikeRoot.add(actionPointLight);
 
-// Composer: RenderPixelatedPass (270x480 + 1px edges) -> Bayer Dither -> OutputPass
+// Composer: RenderPass (variable pixel pipeline) OR RenderPixelatedPass (retro cutaway) -> Bayer -> OutputPass
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(1);
 composer.setSize(STAGE_W, STAGE_H);
+
+const renderPass = new RenderPass(scene, camera);
+renderPass.enabled = false;
+composer.addPass(renderPass);
 
 const pixelatedPass = new RenderPixelatedPass(PIXEL_SIZE, scene, camera);
 pixelatedPass.normalEdgeStrength = 0.46;
@@ -1749,10 +1963,10 @@ const DEFAULT_CALLOUT_CUES = [
   },
 ];
 
-let activeProjectId = "rose-life";
-let activeProjectName = "Secret Life of a Rose";
-let activeTopicBanner = "SECRET LIFE OF A ROSE 🌹";
-let activeSceneId = "rose-life";
+let activeProjectId = "102-minutes-24s";
+let activeProjectName = "102 Minutes in 24 Seconds";
+let activeTopicBanner = "102 MINUTES IN 24 SECONDS";
+let activeSceneId = "102-minutes-24s";
 let VOICEOVER_CUES = structuredClone(DEFAULT_VOICEOVER_CUES);
 let POP_CUES = structuredClone(DEFAULT_POP_CUES);
 let CALLOUT_CUES = structuredClone(DEFAULT_CALLOUT_CUES);
@@ -1778,6 +1992,30 @@ const roseLifeScene = createRoseLifeScene({
 });
 scene.add(roseLifeScene.root);
 
+const minutes102Scene = createMinutes102Scene({
+  toonGradientMap,
+  textures: { texDitherMetal, texHalftoneFuel, texStippleAsphalt },
+  audio: { playTone, playNoise, STEP_SEC },
+});
+scene.add(minutes102Scene.root);
+
+const minutes24Scene = createMinutes24Scene({
+  toonGradientMap,
+  textures: { texDitherMetal, texHalftoneFuel, texStippleAsphalt },
+  audio: { playTone, playNoise, STEP_SEC },
+});
+scene.add(minutes24Scene.root);
+
+// Dedicated antialias:true AgXToneMapping renderer for 3D Cartoon style (lazy-initialized)
+let volcanoCartoonReel = null;
+function ensureVolcanoCartoonReel() {
+  if (!volcanoCartoonReel) {
+    const stageEl = document.getElementById("stage-frame");
+    volcanoCartoonReel = initVolcanoCartoonReel(stageEl || document.body);
+  }
+  return volcanoCartoonReel;
+}
+
 // Move all bike-compare scene children into bikeRoot so switching .pdpv projects swaps 3D worlds cleanly
 for (const child of [...scene.children]) {
   if (
@@ -1785,6 +2023,8 @@ for (const child of [...scene.children]) {
     child !== polarBearScene.root &&
     child !== ostrichEggScene.root &&
     child !== roseLifeScene.root &&
+    child !== minutes102Scene.root &&
+    child !== minutes24Scene.root &&
     !child.isLight
   ) {
     bikeRoot.add(child);
@@ -1872,12 +2112,27 @@ function updateSceneAtTime(t, triggerAudio = false) {
   const isPolarBear = activeSceneId === "polar-bear-survival";
   const isOstrichEgg = activeSceneId === "ostrich-egg";
   const isRoseLife = activeSceneId === "rose-life";
-  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife;
+  const is102Minutes = activeSceneId === "102-minutes";
+  const is24Minutes = activeSceneId === "102-minutes-24s";
+  const isVolcanoCartoon = activeSceneId === "volcano-cartoon";
+  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife || is102Minutes || is24Minutes || isVolcanoCartoon;
 
   bikeRoot.visible = !isCustomScene;
   polarBearScene.root.visible = isPolarBear;
   ostrichEggScene.root.visible = isOstrichEgg;
   roseLifeScene.root.visible = isRoseLife;
+  minutes102Scene.root.visible = is102Minutes;
+  minutes24Scene.root.visible = is24Minutes;
+  if (isVolcanoCartoon) {
+    const vc = ensureVolcanoCartoonReel();
+    vc.domElement.style.display = "block";
+    canvas.style.display = "none";
+    document.body.classList.add("cartoon-ui");
+  } else {
+    if (volcanoCartoonReel) volcanoCartoonReel.domElement.style.display = "none";
+    canvas.style.display = "block";
+    document.body.classList.remove("cartoon-ui");
+  }
   bayerPass.uniforms.uBgColor.value.copy(
     isPolarBear
       ? polarBearScene.bayerBgColor
@@ -1885,19 +2140,38 @@ function updateSceneAtTime(t, triggerAudio = false) {
         ? ostrichEggScene.bayerBgColor
         : isRoseLife
           ? roseLifeScene.bayerBgColor
-          : new THREE.Color(PALETTE.bgDark),
+          : is102Minutes
+            ? minutes102Scene.bayerBgColor
+            : is24Minutes
+              ? minutes24Scene.bayerBgColor
+              : new THREE.Color(PALETTE.bgDark),
   );
 
-  // Map timeline cleanly to each scene's native duration so 10/15/20/25/30s stretching flows smoothly
-  const nativeDur = isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
+  // Map timeline cleanly to each scene's native duration so 10/15/20/24/45s stretching flows smoothly
+  const nativeDur = isVolcanoCartoon ? 24.0 : is24Minutes ? 24.0 : is102Minutes ? 45.0 : isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
   const sceneT = (clampedT / DURATION) * nativeDur;
 
   const totalSteps = Math.max(1, Math.round(DURATION / STEP_SEC));
   const stepIdx0 = Math.floor(clampedT / STEP_SEC) % totalSteps;
   if (triggerAudio && stepIdx0 !== lastStepIdx) {
-    if (isCustomScene) {
+    if (isVolcanoCartoon) {
       if (audioEnabled && !audioUserMuted && audioCtx && audioCtx.state === "running") {
-        const activeMod = isPolarBear ? polarBearScene : isOstrichEgg ? ostrichEggScene : roseLifeScene;
+        const vc = ensureVolcanoCartoonReel();
+        const nativeSteps = Math.max(1, Math.round(nativeDur / STEP_SEC));
+        const mappedStep = Math.floor((stepIdx0 / totalSteps) * nativeSteps);
+        vc.triggerStepAudio(mappedStep, { playTone, playNoise, STEP_SEC });
+      }
+    } else if (isCustomScene) {
+      if (audioEnabled && !audioUserMuted && audioCtx && audioCtx.state === "running") {
+        const activeMod = isPolarBear
+          ? polarBearScene
+          : isOstrichEgg
+            ? ostrichEggScene
+            : isRoseLife
+              ? roseLifeScene
+              : is102Minutes
+                ? minutes102Scene
+                : minutes24Scene;
         const nativeSteps = Math.max(1, Math.round(nativeDur / STEP_SEC));
         const mappedStep = Math.floor((stepIdx0 / totalSteps) * nativeSteps);
         activeMod.triggerStepAudio(mappedStep);
@@ -1909,8 +2183,35 @@ function updateSceneAtTime(t, triggerAudio = false) {
   lastStepIdx = stepIdx0;
 
   let polarHud = null;
-  if (isCustomScene) {
-    const activeMod = isPolarBear ? polarBearScene : isOstrichEgg ? ostrichEggScene : roseLifeScene;
+  if (isVolcanoCartoon) {
+    const vc = ensureVolcanoCartoonReel();
+    vc.renderFrame(sceneT * 60, 60);
+    polarHud = {
+      modeText: sceneT < 3.5 ? "HOOK" : sceneT < 8.0 ? "SUBDUCTION" : sceneT < 12.5 ? "MAGMA RISE" : sceneT < 18.0 ? "ERUPTION!" : "AFTERMATH",
+      modeClass: sceneT >= 12.5 && sceneT < 18.0 ? "is-coral" : "is-real",
+      activeStage: sceneT < 3.5 ? 0 : sceneT < 8.0 ? 1 : sceneT < 12.5 ? 2 : sceneT < 18.0 ? 3 : 4,
+      reStars: 0,
+      cbStars: 0,
+      showBadge: false,
+      badgeIcon: "★",
+      badgeWord: "",
+      badgeFight: false,
+      badgeSelect: false,
+      badgeXHidden: true,
+      badgeXText: "",
+      starEarned: false,
+      hudBorderColor: "",
+    };
+  } else if (isCustomScene) {
+    const activeMod = isPolarBear
+      ? polarBearScene
+      : isOstrichEgg
+        ? ostrichEggScene
+        : isRoseLife
+          ? roseLifeScene
+          : is102Minutes
+            ? minutes102Scene
+            : minutes24Scene;
     const qTScene = Math.floor(sceneT * 20) / 20;
     polarHud = activeMod.updateAtTime(sceneT, beatPulse, qTScene);
   }
@@ -2249,18 +2550,91 @@ function updateSceneAtTime(t, triggerAudio = false) {
       ? ostrichEggScene.getCameraPose(sceneT)
       : isRoseLife
         ? roseLifeScene.getCameraPose(sceneT)
-        : getCameraPose(sceneT);
-  const isBeatHit =
+        : is102Minutes
+          ? minutes102Scene.getCameraPose(sceneT)
+          : is24Minutes
+            ? minutes24Scene.getCameraPose(sceneT)
+            : isVolcanoCartoon
+              ? { pos: [0, 0, 10], target: [0, 0, 0], fov: 38 }
+              : getCameraPose(sceneT);
+  // Apply per-clip environment overrides (sky, fog, lighting, pixel density, edge strength)
+  if (polarHud && polarHud.bgTexture) {
+    if (scene.background !== polarHud.bgTexture) scene.background = polarHud.bgTexture;
+  } else if (scene.background !== defaultArcadeSkyTex) {
+    scene.background = defaultArcadeSkyTex;
+  }
+
+  if (polarHud && polarHud.fog) {
+    if (!scene.fog || !scene.fog.isFogExp2) {
+      scene.fog = new THREE.FogExp2(polarHud.fog.color, polarHud.fog.density);
+    } else {
+      scene.fog.color.setHex(polarHud.fog.color);
+      scene.fog.density = polarHud.fog.density;
+    }
+  } else if (scene.fog) {
+    scene.fog = null;
+  }
+
+  if (polarHud && polarHud.lighting) {
+    const L = polarHud.lighting;
+    hemiLight.color.setHex(L.hemiSky);
+    hemiLight.groundColor.setHex(L.hemiGround);
+    hemiLight.intensity = L.hemiInt;
+    keyLight.color.setHex(L.keyColor);
+    keyLight.intensity = L.keyInt;
+    keyLight.position.set(L.keyPos[0], L.keyPos[1], L.keyPos[2]);
+    rimLight.color.setHex(L.rimColor);
+    rimLight.intensity = L.rimInt;
+    rimLight.position.set(L.rimPos[0], L.rimPos[1], L.rimPos[2]);
+  } else {
+    hemiLight.color.setHex(0xffffff);
+    hemiLight.groundColor.setHex(0x3b5880);
+    hemiLight.intensity = 1.35;
+    keyLight.color.setHex(0xfffaf0);
+    keyLight.intensity = 2.25;
+    keyLight.position.set(4.5, 8.0, 6.0);
+    rimLight.color.setHex(0x8be9ff);
+    rimLight.intensity = 0.9;
+    rimLight.position.set(-5.5, 3.5, -4.0);
+  }
+
+  // Each scene always uses its own native pipeline (no runtime overlay from the New Video Style menu).
+  const useVarPix = Boolean(polarHud && polarHud.useVariablePixelPipeline);
+  renderPass.enabled = useVarPix;
+  pixelatedPass.enabled = !useVarPix;
+  bayerPass.enabled = !useVarPix;
+  renderer.toneMapping = useVarPix ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+  renderer.toneMappingExposure = useVarPix ? 1.08 : 1.0;
+
+  const targetPx = (polarHud && polarHud.pixelSize) ? polarHud.pixelSize : PIXEL_SIZE;
+  if (bayerPass.uniforms.uPixelSize.value !== targetPx) {
+    bayerPass.uniforms.uPixelSize.value = targetPx;
+    if (typeof pixelatedPass.setPixelSize === "function") {
+      pixelatedPass.setPixelSize(targetPx);
+    }
+  }
+  const targetNormalEdge = (polarHud && polarHud.edgeStrength) ? polarHud.edgeStrength.normal : 0.46;
+  const targetDepthEdge = (polarHud && polarHud.edgeStrength) ? polarHud.edgeStrength.depth : 0.68;
+  pixelatedPass.normalEdgeStrength = targetNormalEdge;
+  pixelatedPass.depthEdgeStrength = targetDepthEdge;
+
+  const stageFrameEl = document.getElementById("stage-frame");
+  if (stageFrameEl) {
+    stageFrameEl.style.borderColor = (polarHud && polarHud.hudBorderColor) ? polarHud.hudBorderColor : "";
+  }
+
+  const isBeatHit = !isCustomScene && (
     (clampedT >= 0.5 && clampedT < 0.64) ||
     (clampedT >= 1.5 && clampedT < 1.64) ||
     (clampedT >= 3.0 && clampedT < 3.16) ||
     (clampedT >= 4.5 && clampedT < 4.64) ||
     (clampedT >= 6.25 && clampedT < 6.39) ||
     (clampedT >= 8.0 && clampedT < 8.14) ||
-    (clampedT >= 9.0 && clampedT < 9.14);
+    (clampedT >= 9.0 && clampedT < 9.14)
+  );
   const shakeAmt = clampedT >= 3.0 && clampedT < 3.16 ? 0.065 : 0.042;
-  const shakeX = isBeatHit ? Math.sin(clampedT * 155) * shakeAmt : 0;
-  const shakeY = isBeatHit ? Math.cos(clampedT * 185) * shakeAmt : 0;
+  const shakeX = (polarHud && polarHud.shake) ? polarHud.shake.x : (isBeatHit ? Math.sin(clampedT * 155) * shakeAmt : 0);
+  const shakeY = (polarHud && polarHud.shake) ? polarHud.shake.y : (isBeatHit ? Math.cos(clampedT * 185) * shakeAmt : 0);
 
   if (camera.fov !== pose.fov) {
     camera.fov = pose.fov;
@@ -2334,7 +2708,11 @@ function updateSceneAtTime(t, triggerAudio = false) {
       ? ["01 HOOK", "02 WILD", "03 DRILL", "04 24 EGGS"]
       : isRoseLife
         ? ["01 HOOK", "02 PLANT", "03 WATER", "04 45° CUT", "05 REGROW"]
-        : ["R1 POWER", "R2 WEIGHT", "R3 MILEAGE", "R4 TECH", "R5 PRICE"];
+        : is102Minutes || is24Minutes
+          ? ["F11 · 08:46", "F175 · 09:03", "F77 · 09:37", "F93 · 10:03", "10:28 FALL"]
+          : isVolcanoCartoon
+            ? ["01 HOOK", "02 PLATES", "03 MAGMA", "04 ERUPT!", "05 COOLING"]
+            : ["R1 POWER", "R2 WEIGHT", "R3 MILEAGE", "R4 TECH", "R5 PRICE"];
 
   for (const el of rungEls) {
     const st = Number(el.dataset.stage);
@@ -2433,7 +2811,11 @@ function updateSceneAtTime(t, triggerAudio = false) {
         ? ostrichEggScene.anchorMap
         : isRoseLife
           ? roseLifeScene.anchorMap
-          : ANCHOR_MAP;
+          : is102Minutes
+            ? minutes102Scene.anchorMap
+            : is24Minutes
+              ? minutes24Scene.anchorMap
+              : ANCHOR_MAP;
     const anchorObj = activeAnchorMap[activeCallout.anchorKey] || activeAnchorMap.reBike || Object.values(activeAnchorMap)[0];
     anchorObj.getWorldPosition(projVec);
     projVec.project(camera);
@@ -2453,6 +2835,7 @@ function updateSceneAtTime(t, triggerAudio = false) {
     box.className = `callout-box ${accentCls}`;
     box.style.left = `${(bx / STAGE_W) * 100}%`;
     box.style.top = `${(by / STAGE_H) * 100}%`;
+    applyTransformToElement(box, "callout");
 
     const titleEl = document.createElement("div");
     titleEl.className = "callout-title";
@@ -2509,7 +2892,9 @@ function renderFrame() {
     currentTime = (currentTime + dt) % DURATION;
   }
   updateSceneAtTime(currentTime, isPlaying);
-  composer.render();
+  if (activeSceneId !== "volcano-cartoon") {
+    composer.render();
+  }
 }
 
 renderer.setAnimationLoop(renderFrame);
@@ -2640,8 +3025,11 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   const isPolarBear = activeSceneId === "polar-bear-survival";
   const isOstrichEgg = activeSceneId === "ostrich-egg";
   const isRoseLife = activeSceneId === "rose-life";
-  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife;
-  const nativeDur = isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
+  const is102Minutes = activeSceneId === "102-minutes";
+  const is24Minutes = activeSceneId === "102-minutes-24s";
+  const isVolcanoCartoon = activeSceneId === "volcano-cartoon";
+  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife || is102Minutes || is24Minutes || isVolcanoCartoon;
+  const nativeDur = isVolcanoCartoon ? 24.0 : is24Minutes ? 24.0 : is102Minutes ? 45.0 : isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
   const sceneT = (clampedT / DURATION) * nativeDur;
 
   const isVs = !isCustomScene && sceneT < 1.5;
@@ -2656,30 +3044,103 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   ctx.scale(exportW / STAGE_W, exportH / STAGE_H);
   try {
   ctx.textBaseline = "middle";
-  const fontFamily = '"Press Start 2P", "Courier New", monospace';
+  const fontFamily = isVolcanoCartoon
+    ? '"Fredoka", "Nunito", ui-rounded, sans-serif'
+    : '"Press Start 2P", "Courier New", monospace';
 
-  const drawBox = (x, y, w, h, fill, stroke, strokeW = 3) => {
+  let activeTextAlpha = 1;
+  let activeBoxAlpha = 1;
+
+  const drawBox = (x, y, w, h, fill, stroke, strokeW = 3, radius = 0) => {
+    if (activeBoxAlpha <= 0.001) return;
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * activeBoxAlpha;
     ctx.fillStyle = fill;
-    ctx.fillRect(x, y, w, h);
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = strokeW;
-      ctx.strokeRect(x, y, w, h);
+    if (radius > 0 && typeof ctx.roundRect === "function") {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, radius);
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = strokeW;
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillRect(x, y, w, h);
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = strokeW;
+        ctx.strokeRect(x, y, w, h);
+      }
+    }
+    ctx.globalAlpha = prevAlpha;
+  };
+
+  const drawText = (text, x, y, maxWidth = undefined) => {
+    if (activeTextAlpha <= 0.001) return;
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = prevAlpha * activeTextAlpha;
+    if (typeof maxWidth === "number" && maxWidth > 0) {
+      ctx.fillText(text, x, y, maxWidth);
+    } else {
+      ctx.fillText(text, x, y);
+    }
+    ctx.globalAlpha = prevAlpha;
+  };
+
+  const withTextTransform = (key, pivotX, pivotY, fn) => {
+    const tf = textTransforms[key] || { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+    const prevTextAlpha = activeTextAlpha;
+    const prevBoxAlpha = activeBoxAlpha;
+    activeTextAlpha = tf.textOpacity ?? 1;
+    activeBoxAlpha = tf.boxOpacity ?? 1;
+    ctx.save();
+    if (tf.scale !== 1 || tf.x !== 0 || tf.y !== 0) {
+      let dx = (tf.x / 100) * STAGE_W;
+      let dy = (tf.y / 100) * STAGE_H;
+      if (key === "captions") {
+        // Keep caption center strictly inside safe stage margins during export
+        const maxShift = Math.max(0, (STAGE_W * 0.5) - 240);
+        dx = THREE.MathUtils.clamp(pivotX + dx, STAGE_W * 0.5 - maxShift, STAGE_W * 0.5 + maxShift) - pivotX;
+      }
+      ctx.translate(pivotX + dx, pivotY + dy);
+      ctx.scale(tf.scale, tf.scale);
+      ctx.translate(-pivotX, -pivotY);
+    }
+    try {
+      fn();
+    } finally {
+      ctx.restore();
+      activeTextAlpha = prevTextAlpha;
+      activeBoxAlpha = prevBoxAlpha;
     }
   };
 
   // 1. Topic Title Banner
   if (layerVisibility.banner) {
     const bw = 842;
-    const bh = 62;
+    const bh = isVolcanoCartoon ? 78 : 62;
     const bx = 510 - bw / 2;
     const by = 127;
-    drawBox(bx + 5, by + 5, bw, bh, "#000000", null);
-    drawBox(bx, by, bw, bh, "rgba(0,0,0,0.92)", "#FFB000", 3);
-    ctx.fillStyle = "#FFD24C";
-    ctx.font = `26px ${fontFamily}`;
-    ctx.textAlign = "center";
-    ctx.fillText(activeTopicBanner, 510, by + bh / 2 + 2);
+    withTextTransform("banner", 510, by + bh / 2, () => {
+      if (!isVolcanoCartoon) {
+        drawBox(bx + 5, by + 5, bw, bh, "#000000", null);
+      }
+      drawBox(
+        bx,
+        by,
+        bw,
+        bh,
+        isVolcanoCartoon ? "rgba(24,18,42,0.92)" : "rgba(0,0,0,0.92)",
+        isVolcanoCartoon ? "#FFD24C" : "#FFB000",
+        isVolcanoCartoon ? 4 : 3,
+        isVolcanoCartoon ? 22 : 0,
+      );
+      ctx.fillStyle = "#FFD24C";
+      ctx.font = isVolcanoCartoon ? `700 44px ${fontFamily}` : `26px ${fontFamily}`;
+      ctx.textAlign = "center";
+      drawText(activeTopicBanner, 510, by + bh / 2 + 2, bw - 36);
+    });
   }
 
   // 2. Top-Left Round/Speed Pill
@@ -2697,6 +3158,22 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
       else if (sceneT < 7.0) { modeText = "▶ 02 STORY"; borderCol = "#FFB000"; }
       else if (sceneT < 11.0) { modeText = "▶ 03 TWIST"; borderCol = "#2CE8F5"; }
       else { modeText = "▶ 04 QUESTION"; borderCol = "#FFB000"; }
+    } else if (is24Minutes) {
+      modeText =
+        sceneT < 3.5 ? "▶ 08:45 AM" :
+        sceneT < 10.2 ? "▶ 08:46 AM" :
+        sceneT < 13.8 ? "▶ 09:03 AM" :
+        sceneT < 16.8 ? "▶ 09:05 AM" :
+        sceneT < 20.4 ? "▶ 09:37 AM" : "▶ 10:28 AM";
+      borderCol = sceneT >= 20.4 ? "#FFB000" : sceneT >= 13.8 && sceneT < 16.8 ? "#2CE8F5" : "#FF3333";
+    } else if (is102Minutes) {
+      modeText =
+        sceneT < 14.5 ? "▶ 08:46 AM" :
+        sceneT < 21.0 ? "▶ 09:03 AM" :
+        sceneT < 25.0 ? "▶ 09:37 AM" :
+        sceneT < 29.0 ? "▶ 10:03 AM" :
+        sceneT < 34.5 ? "▶ 09:59 AM" : "▶ 10:28 AM";
+      borderCol = sceneT >= 37.0 ? "#2CE8F5" : "#FF3333";
     } else if (isPolarBear) {
       if (sceneT >= 2.0 && sceneT < 3.25) { modeText = "▶ SNOW DEN"; borderCol = "#FF4D33"; }
       else if (sceneT >= 4.5 && sceneT < 7.5) { modeText = "▶ MACRO 2X"; borderCol = "#FFB000"; }
@@ -2709,11 +3186,13 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
       else if (isTech) { modeText = "▶ R4: TECH"; borderCol = "#2CE8F5"; }
       else if (isPrice) { modeText = "▶ FINAL: PRICE"; borderCol = "#FFB000"; }
     }
-    drawBox(70, 234, 256, 38, "#000000", borderCol, 2.5);
-    ctx.fillStyle = borderCol;
-    ctx.font = `13px ${fontFamily}`;
-    ctx.textAlign = "left";
-    ctx.fillText(modeText, 84, 254);
+    withTextTransform("speed", 70 + 128, 234 + 19, () => {
+      drawBox(70, 234, 256, 38, "#000000", borderCol, 2.5);
+      ctx.fillStyle = borderCol;
+      ctx.font = `13px ${fontFamily}`;
+      ctx.textAlign = "left";
+      drawText(modeText, 84, 254);
+    });
   }
 
   // 3. Top-Right 8-Bit Scoreboard (Bike Compare only)
@@ -2725,26 +3204,28 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
       (sceneT >= 6.0 && sceneT < 6.55) ||
       (sceneT >= 7.75 && sceneT < 8.3) ||
       (sceneT >= 8.75 && sceneT < 9.3);
-    drawBox(744, 234, 208, 72, "rgba(0,0,0,0.92)", starHighlight ? "#2CE8F5" : "#FFB000", 2.5);
-    ctx.font = `10px ${fontFamily}`;
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#FFD24C";
-    ctx.fillText("SCORE ★", 850, 249);
-    ctx.font = `12px ${fontFamily}`;
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#FFD24C";
-    ctx.fillText("RE", 760, 272);
-    ctx.fillStyle = "#2CE8F5";
-    ctx.fillText("CB", 760, 293);
+    withTextTransform("temp", 744 + 104, 234 + 36, () => {
+      drawBox(744, 234, 208, 72, "rgba(0,0,0,0.92)", starHighlight ? "#2CE8F5" : "#FFB000", 2.5);
+      ctx.font = `10px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#FFD24C";
+      drawText("SCORE ★", 850, 249);
+      ctx.font = `12px ${fontFamily}`;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#FFD24C";
+      drawText("RE", 760, 272);
+      ctx.fillStyle = "#2CE8F5";
+      drawText("CB", 760, 293);
 
-    const drawStars = (count, y, litColor) => {
-      for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = i < count ? litColor : "#2F4563";
-        ctx.fillText(i < count ? "★" : "☆", 830 + i * 28, y);
-      }
-    };
-    drawStars(reStars, 272, "#FFD24C");
-    drawStars(cbStars, 293, "#2CE8F5");
+      const drawStars = (count, y, litColor) => {
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = i < count ? litColor : "#2F4563";
+          drawText(i < count ? "★" : "☆", 830 + i * 28, y);
+        }
+      };
+      drawStars(reStars, 272, "#FFD24C");
+      drawStars(cbStars, 293, "#2CE8F5");
+    });
   }
 
   // 4. Right-Side Mode/Round Ladder
@@ -2752,7 +3233,15 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
     const lx = 762;
     const ly = 470;
     const lw = 190;
-    const stages = isRoseLife
+    const stages = is102Minutes || is24Minutes
+      ? [
+          { label: "F11 · 08:46", col: "#FF3333", bg: "#240905" },
+          { label: "F175 · 09:03", col: "#FF3333", bg: "#240905" },
+          { label: "F77 · 09:37", col: "#FFB000", bg: "#1F1704" },
+          { label: "F93 · 10:03", col: "#FFB000", bg: "#1F1704" },
+          { label: "10:28 FALL", col: "#FF3333", bg: "#240905" },
+        ]
+      : isRoseLife
       ? [
           { label: "01 HOOK", col: "#FF4D33", bg: "#240905" },
           { label: "02 PLANT", col: "#FFB000", bg: "#1F1704" },
@@ -2782,71 +3271,110 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
               { label: "R5 PRICE", col: "#FFB000", bg: "#1F1704" },
             ];
     const boxH = 56 + stages.length * 29;
-    drawBox(lx, ly, lw, boxH, "rgba(0,0,0,0.88)", "#2B4263", 2.5);
-    ctx.fillStyle = "#8CA3BA";
-    ctx.font = `11px ${fontFamily}`;
-    ctx.textAlign = "center";
-    ctx.fillText(isCustomScene ? "STAGE" : "ROUND", lx + lw / 2, ly + 18);
+    withTextTransform("ladder", lx + lw / 2, ly + boxH / 2, () => {
+      drawBox(lx, ly, lw, boxH, "rgba(0,0,0,0.88)", "#2B4263", 2.5);
+      ctx.fillStyle = "#8CA3BA";
+      ctx.font = `11px ${fontFamily}`;
+      ctx.textAlign = "center";
+      drawText(isCustomScene ? "STAGE" : "ROUND", lx + lw / 2, ly + 18);
 
-    let activeStage = -1;
-    if (isRoseLife) {
-      activeStage = sceneT < 3.5 ? 0 : sceneT < 7.5 ? 1 : sceneT < 11.5 ? 2 : sceneT < 15.5 ? 3 : 4;
-    } else if (isOstrichEgg) {
-      activeStage = sceneT < 3.0 ? 0 : sceneT < 7.0 ? 1 : sceneT < 11.0 ? 2 : 3;
-    } else if (isPolarBear) {
-      activeStage = sceneT >= 2.0 && sceneT < 3.25 ? 1 : sceneT >= 4.5 && sceneT < 7.5 ? 2 : sceneT >= 7.5 && sceneT < 9.5 ? 3 : 0;
-    } else {
-      activeStage = isPower ? 0 : isWeight ? 1 : isMileage ? 2 : isTech ? 3 : isPrice ? 4 : -1;
-    }
+      let activeStage = -1;
+      if (is24Minutes) {
+        activeStage = sceneT < 3.5 ? 0 : sceneT < 6.8 ? 1 : sceneT < 13.8 ? 2 : sceneT < 20.4 ? 3 : 4;
+      } else if (is102Minutes) {
+        activeStage = sceneT < 5.0 ? 0 : sceneT < 13.0 ? 1 : sceneT < 21.0 ? 2 : sceneT < 29.0 ? 3 : 4;
+      } else if (isRoseLife) {
+        activeStage = sceneT < 3.5 ? 0 : sceneT < 7.5 ? 1 : sceneT < 11.5 ? 2 : sceneT < 15.5 ? 3 : 4;
+      } else if (isOstrichEgg) {
+        activeStage = sceneT < 3.0 ? 0 : sceneT < 7.0 ? 1 : sceneT < 11.0 ? 2 : 3;
+      } else if (isPolarBear) {
+        activeStage = sceneT >= 2.0 && sceneT < 3.25 ? 1 : sceneT >= 4.5 && sceneT < 7.5 ? 2 : sceneT >= 7.5 && sceneT < 9.5 ? 3 : 0;
+      } else {
+        activeStage = isPower ? 0 : isWeight ? 1 : isMileage ? 2 : isTech ? 3 : isPrice ? 4 : -1;
+      }
 
-    for (let i = 0; i < stages.length; i++) {
-      const ry = ly + 34 + i * 29;
-      const on = i === activeStage;
-      const st = stages[i];
-      drawBox(lx + 8, ry, lw - 16, 24, on ? st.bg : "#080D16", on ? st.col : "#1E2E47", 1.5);
-      ctx.fillStyle = on ? st.col : "#1C2A40";
-      ctx.fillRect(lx + 14, ry + 7, 10, 10);
-      ctx.fillStyle = on ? st.col : "#5C7A99";
-      ctx.font = `10px ${fontFamily}`;
-      ctx.textAlign = "left";
-      ctx.fillText(st.label, lx + 30, ry + 13);
-    }
-    ctx.fillStyle = "#FFB000";
-    ctx.font = `11px ${fontFamily}`;
-    ctx.textAlign = "center";
-    ctx.fillText(`BEAT ${String(beatNum1).padStart(2, "0")}`, lx + lw / 2, ly + boxH - 14);
+      for (let i = 0; i < stages.length; i++) {
+        const ry = ly + 34 + i * 29;
+        const on = i === activeStage;
+        const st = stages[i];
+        drawBox(lx + 8, ry, lw - 16, 24, on ? st.bg : "#080D16", on ? st.col : "#1E2E47", 1.5);
+        if (activeBoxAlpha > 0.001) {
+          const prevA = ctx.globalAlpha;
+          ctx.globalAlpha = prevA * activeBoxAlpha;
+          ctx.fillStyle = on ? st.col : "#1C2A40";
+          ctx.fillRect(lx + 14, ry + 7, 10, 10);
+          ctx.globalAlpha = prevA;
+        }
+        ctx.fillStyle = on ? st.col : "#5C7A99";
+        ctx.font = `10px ${fontFamily}`;
+        ctx.textAlign = "left";
+        drawText(st.label, lx + 30, ry + 13);
+      }
+      ctx.fillStyle = "#FFB000";
+      ctx.font = `11px ${fontFamily}`;
+      ctx.textAlign = "center";
+      drawText(`BEAT ${String(beatNum1).padStart(2, "0")}`, lx + lw / 2, ly + boxH - 14);
+    });
   }
 
   // 5. On-Screen Text Pop Chips
   if (layerVisibility.pop) {
     const popCue = POP_CUES.find((c) => clampedT >= c.start && clampedT < c.end);
     if (popCue) {
-      ctx.font = `14px ${fontFamily}`;
-      let totalW = 0;
-      const widths = popCue.chips.map((ch) => {
-        const w = ctx.measureText(ch.text).width + 24;
-        totalW += w + 10;
-        return w;
-      });
-      let cx = 510 - (totalW - 10) / 2;
+      ctx.font = isVolcanoCartoon ? `700 28px ${fontFamily}` : `14px ${fontFamily}`;
+      const padX = isVolcanoCartoon ? 44 : 24;
+      const chipH = isVolcanoCartoon ? 56 : 36;
+      const gap = isVolcanoCartoon ? 16 : 10;
+      const widths = popCue.chips.map((ch) => ctx.measureText(ch.text).width + padX);
+      const maxRowW = 940;
+
+      // Wrap chips neatly across centered rows so 2-3 science info pills never clip off-screen!
+      const rows = [];
+      let curRow = [];
+      let curW = 0;
       for (let i = 0; i < popCue.chips.length; i++) {
-        const ch = popCue.chips[i];
         const cw = widths[i];
-        const bg =
-          ch.cls === "is-coral" ? "#FF4D33" :
-          ch.cls === "is-cyan" ? "#2CE8F5" :
-          ch.cls === "is-black" ? "#000000" : "#FFB000";
-        const fg =
-          ch.cls === "is-coral" ? "#FFFFFF" :
-          ch.cls === "is-black" ? "#FFD24C" : "#000000";
-        const border = ch.cls === "is-black" ? "#FFFFFF" : "#000000";
-        drawBox(cx + 3, 329, cw, 36, "#000000", null);
-        drawBox(cx, 326, cw, 36, bg, border, 2.5);
-        ctx.fillStyle = fg;
-        ctx.textAlign = "center";
-        ctx.fillText(ch.text, cx + cw / 2, 345);
-        cx += cw + 10;
+        if (curRow.length > 0 && curW + gap + cw > maxRowW) {
+          rows.push({ items: curRow, totalW: curW });
+          curRow = [];
+          curW = 0;
+        }
+        curRow.push({ ch: popCue.chips[i], cw });
+        curW += (curRow.length > 1 ? gap : 0) + cw;
       }
+      if (curRow.length > 0) rows.push({ items: curRow, totalW: curW });
+
+      withTextTransform("pop", 510, 344, () => {
+        for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+          const row = rows[rIdx];
+          let cx = 510 - row.totalW / 2;
+          const ry = 326 + rIdx * (chipH + 12);
+          for (const { ch, cw } of row.items) {
+            const bg = isVolcanoCartoon
+              ? (ch.cls === "is-coral" ? "#E8452A" :
+                 ch.cls === "is-cyan" ? "#3FD4F5" :
+                 ch.cls === "is-black" ? "#181428" : "#FFD24C")
+              : (ch.cls === "is-coral" ? "#FF4D33" :
+                 ch.cls === "is-cyan" ? "#2CE8F5" :
+                 ch.cls === "is-black" ? "#000000" : "#FFB000");
+            const fg = isVolcanoCartoon
+              ? (ch.cls === "is-coral" || ch.cls === "is-black" ? "#FFFAF0" : "#141224")
+              : (ch.cls === "is-coral" ? "#FFFFFF" :
+                 ch.cls === "is-black" ? "#FFD24C" : "#000000");
+            const border = isVolcanoCartoon
+              ? (ch.cls === "is-black" ? "#FFD24C" : "#141224")
+              : (ch.cls === "is-black" ? "#FFFFFF" : "#000000");
+            if (!isVolcanoCartoon) {
+              drawBox(cx + 3, ry + 3, cw, chipH, "#000000", null);
+            }
+            drawBox(cx, ry, cw, chipH, bg, border, isVolcanoCartoon ? 4 : 2.5, isVolcanoCartoon ? chipH / 2 : 0);
+            ctx.fillStyle = fg;
+            ctx.textAlign = "center";
+            drawText(ch.text, cx + cw / 2, ry + chipH / 2 + 1);
+            cx += cw + gap;
+          }
+        }
+      });
     }
   }
 
@@ -2861,19 +3389,21 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
         ? "⚡ 350CC BATTLE — FIGHT!"
         : "⚡ ARCADE VS.";
     const bw = isFight ? 420 : 350;
-    drawBox(
-      510 - bw / 2,
-      444,
-      bw,
-      48,
-      fightFlash ? "rgba(45,10,4,0.95)" : "rgba(0,0,0,0.94)",
-      isSel ? "#2CE8F5" : fightFlash ? "#FF4D33" : "#FFB000",
-      3,
-    );
-    ctx.font = `14px ${fontFamily}`;
-    ctx.textAlign = "center";
-    ctx.fillStyle = isSel ? "#FFFFFF" : "#FFD24C";
-    ctx.fillText(text, 510, 469);
+    withTextTransform("sleep", 510, 468, () => {
+      drawBox(
+        510 - bw / 2,
+        444,
+        bw,
+        48,
+        fightFlash ? "rgba(45,10,4,0.95)" : "rgba(0,0,0,0.94)",
+        isSel ? "#2CE8F5" : fightFlash ? "#FF4D33" : "#FFB000",
+        3,
+      );
+      ctx.font = `14px ${fontFamily}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = isSel ? "#FFFFFF" : "#FFD24C";
+      drawText(text, 510, 469);
+    });
   }
 
   // 7. Callout Box + 3D Leader Line
@@ -2895,7 +3425,11 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
         ? ostrichEggScene.anchorMap
         : isRoseLife
           ? roseLifeScene.anchorMap
-          : ANCHOR_MAP;
+          : is102Minutes
+            ? minutes102Scene.anchorMap
+            : is24Minutes
+              ? minutes24Scene.anchorMap
+              : ANCHOR_MAP;
     const anchorObj = activeAnchorMap[activeCallout.anchorKey] || activeAnchorMap.reBike || Object.values(activeAnchorMap)[0];
       anchorObj.getWorldPosition(projVec);
       projVec.project(camera);
@@ -2920,14 +3454,16 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
       const borderCol =
         activeCallout.accent === "accent-cyan" ? "#2CE8F5" :
         activeCallout.accent === "accent-coral" ? "#FF4D33" : "#FFB000";
-      drawBox(bx - boxW / 2, by - boxH / 2, boxW, boxH, "#000000", borderCol, 2.5);
-      ctx.textAlign = "center";
-      ctx.fillStyle = borderCol;
-      ctx.font = `14px ${fontFamily}`;
-      ctx.fillText(visibleTitle, bx, by - 10);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = `10px ${fontFamily}`;
-      ctx.fillText(activeCallout.sub, bx, by + 13);
+      withTextTransform("callout", bx, by, () => {
+        drawBox(bx - boxW / 2, by - boxH / 2, boxW, boxH, "#000000", borderCol, 2.5);
+        ctx.textAlign = "center";
+        ctx.fillStyle = borderCol;
+        ctx.font = `14px ${fontFamily}`;
+        drawText(visibleTitle, bx, by - 10);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `10px ${fontFamily}`;
+        drawText(activeCallout.sub, bx, by + 13);
+      });
     }
   }
 
@@ -2935,16 +3471,29 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   if (layerVisibility.captions) {
     const voCue = VOICEOVER_CUES.find((c) => clampedT >= c.start && clampedT < c.end);
     if (voCue) {
-      const cw = 842;
-      const ch = 78;
+      const cw = isVolcanoCartoon ? 886 : 842;
+      const ch = isVolcanoCartoon ? 112 : 78;
       const cx = 510 - cw / 2;
       const cy = 1920 - 350 - ch;
-      drawBox(cx, cy, cw, ch, "rgba(0,0,0,0.92)", "#2B4263", 2.5);
-      ctx.fillStyle = "#E6F2FF";
-      ctx.font = `14px ${fontFamily}`;
-      ctx.textAlign = "center";
-      ctx.fillText(voCue.lines[0], 510, cy + 25);
-      ctx.fillText(voCue.lines[1], 510, cy + 53);
+      withTextTransform("captions", 510, cy + ch / 2, () => {
+        drawBox(
+          cx,
+          cy,
+          cw,
+          ch,
+          isVolcanoCartoon ? "rgba(22,18,40,0.92)" : "rgba(0,0,0,0.92)",
+          isVolcanoCartoon ? "#FFD24C" : "#2B4263",
+          isVolcanoCartoon ? 4.5 : 2.5,
+          isVolcanoCartoon ? 24 : 0,
+        );
+        ctx.fillStyle = isVolcanoCartoon ? "#FFFAF0" : "#E6F2FF";
+        ctx.font = isVolcanoCartoon ? `700 32px ${fontFamily}` : `14px ${fontFamily}`;
+        ctx.textAlign = "center";
+        const tfCap = textTransforms.captions || { scale: 1, x: 0 };
+        const maxCapW = Math.max(200, (STAGE_W - 64) / Math.max(0.5, tfCap.scale));
+        drawText(voCue.lines[0], 510, cy + (isVolcanoCartoon ? 36 : 25), Math.min(cw - 36, maxCapW));
+        drawText(voCue.lines[1], 510, cy + (isVolcanoCartoon ? 78 : 53), Math.min(cw - 36, maxCapW));
+      });
     }
   }
 
@@ -3063,14 +3612,25 @@ async function startVideoRender() {
       camera.updateProjectionMatrix();
     }
     updateSceneAtTime(currentTime, audioEnabled && !audioUserMuted);
-    composer.render();
+    const isVcExport = activeSceneId === "volcano-cartoon";
+    if (!isVcExport) {
+      composer.render();
+    }
+    const srcCanvas = isVcExport ? ensureVolcanoCartoonReel().domElement : canvas;
+    const glCtx = isVcExport ? ensureVolcanoCartoonReel().renderer.getContext() : renderer.getContext();
+    if (glCtx && typeof glCtx.finish === "function") {
+      glCtx.finish(); // Guarantee GPU completes GTAOPass/Bloom before copying to exportCanvas (eliminates black frames!)
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = isVcExport;
     ctx.clearRect(0, 0, preset.w, preset.h);
-    ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, preset.w, preset.h);
+    ctx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, 0, 0, preset.w, preset.h);
     drawHudToExportCanvas(ctx, preset.w, preset.h, currentTime);
   };
 
+  // Warm up initial WebGL frame & shader compile before MediaRecorder starts capturing
+  paintFrameAt(0);
+  await new Promise((r) => setTimeout(r, 80));
   paintFrameAt(0);
   recorder.start(250);
 
@@ -3260,11 +3820,12 @@ async function startAntigravityJob() {
     text: topic,
   });
 
+  const activeStyleDef = getPixelStyleById(selectedPixelStyle);
   const statusMsg = appendChatMessage({
     kind: "agent",
     role: "ANTIGRAVITY",
-    text: "Starting live Antigravity conversation...",
-    meta: `Model: ${agModelSelect.value.toUpperCase()}`,
+    text: `Starting live Antigravity build using ${activeStyleDef.label} (${activeStyleDef.blueprint})...`,
+    meta: `Model: ${agModelSelect.value.toUpperCase()} · Style: ${activeStyleDef.blueprint}`,
   });
 
   try {
@@ -3277,6 +3838,7 @@ async function startAntigravityJob() {
       body: JSON.stringify({
         topic,
         mode: "new_topic",
+        style: selectedPixelStyle,
         model: agModelSelect.value,
         redirectApp: true,
       }),
@@ -3416,8 +3978,10 @@ function serializeActiveProject() {
     settings: {
       audioEnabled,
       renderResolution: selectedRenderRes,
+      pixelStyle: selectedPixelStyle,
       safeZoneVisible: !safeZoneGuideEl.hidden,
       layerVisibility: { ...layerVisibility },
+      textTransforms: structuredClone(textTransforms),
     },
     storyboard: {
       voiceoverCues: structuredClone(VOICEOVER_CUES),
@@ -3460,7 +4024,13 @@ function applyProjectData(rawProj) {
         ? "ostrich-egg"
         : proj.scene?.id === "rose-life"
           ? "rose-life"
-          : "classic-350-vs-cb350";
+          : proj.scene?.id === "102-minutes"
+            ? "102-minutes"
+            : proj.scene?.id === "102-minutes-24s"
+              ? "102-minutes-24s"
+              : proj.scene?.id === "volcano-cartoon"
+                ? "volcano-cartoon"
+                : "classic-350-vs-cb350";
   DURATION = Number(proj.duration || 10.0);
   renderBeatTicks();
 
@@ -3477,6 +4047,10 @@ function applyProjectData(rawProj) {
       rb.classList.toggle("is-active", rb.dataset.res === selectedRenderRes);
     }
   }
+  if (st.pixelStyle && isValidPixelStyleId(st.pixelStyle)) {
+    selectedPixelStyle = st.pixelStyle;
+    syncPixelStyleUI();
+  }
   if (typeof st.safeZoneVisible === "boolean") {
     safeZoneGuideEl.hidden = !st.safeZoneVisible;
     safeZoneBtn.classList.toggle("is-active", st.safeZoneVisible);
@@ -3489,6 +4063,16 @@ function applyProjectData(rawProj) {
     }
     syncLayerButtons();
   }
+  const savedTransforms = st.textTransforms && typeof st.textTransforms === "object"
+    ? st.textTransforms
+    : null;
+  for (const k of TEXT_TRANSFORM_KEYS) {
+    textTransforms[k] = savedTransforms && savedTransforms[k]
+      ? clampTextTransform(savedTransforms[k])
+      : { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+  }
+  syncTextTransformControls();
+  applyAllTextTransforms();
 
   VOICEOVER_CUES = structuredClone(proj.storyboard.voiceoverCues);
   POP_CUES = structuredClone(proj.storyboard.popCues);
@@ -3805,6 +4389,10 @@ window.__PIXEL_DEMO__ = {
   loadPdpv(rawObj) {
     return openAndPlayPdpvObject(rawObj);
   },
+  setPixelStyle(styleId) {
+    setPixelStyle(styleId, { persist: true });
+    return selectedPixelStyle;
+  },
   getProject() {
     return serializeActiveProject();
   },
@@ -3815,7 +4403,8 @@ window.__PIXEL_DEMO__ = {
       cleanMode: document.body.classList.contains("clean-mode"),
       canvasWidth: canvas.width,
       canvasHeight: canvas.height,
-      pixelSize: PIXEL_SIZE,
+      pixelSize: bayerPass.uniforms.uPixelSize.value,
+      pixelStyle: selectedPixelStyle,
       drawCalls: renderer.info.render.calls,
     };
   },

@@ -1,0 +1,250 @@
+{
+  "schema": "pixeldance.pdpv.v1",
+  "id": "volcano-cartoon",
+  "name": "How Volcanoes Erupt (3D Cartoon)",
+  "bpm": 120,
+  "duration": 45,
+  "topicBanner": "HOW VOLCANOES ERUPT",
+  "scene": {
+    "id": "volcano-cartoon",
+    "rigs": [
+      "hook",
+      "plates",
+      "conduit",
+      "eruption",
+      "aftermath"
+    ],
+    "timelineSegments": [
+      {
+        "start": 0,
+        "end": 6.563,
+        "rig": "hook",
+        "mode": "HOOK"
+      },
+      {
+        "start": 6.563,
+        "end": 15,
+        "rig": "plates",
+        "mode": "SUBDUCTION"
+      },
+      {
+        "start": 15,
+        "end": 23.438,
+        "rig": "conduit",
+        "mode": "MAGMA RISE"
+      },
+      {
+        "start": 23.438,
+        "end": 33.75,
+        "rig": "eruption",
+        "mode": "ERUPTION!"
+      },
+      {
+        "start": 33.75,
+        "end": 45,
+        "rig": "aftermath",
+        "mode": "AFTERMATH"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-19T19:47:45.541573+00:00",
+  "settings": {
+    "audioEnabled": true,
+    "renderResolution": "2k",
+    "pixelStyle": "3d-cartoon",
+    "safeZoneVisible": false,
+    "layerVisibility": {
+      "banner": true,
+      "speed": false,
+      "temp": false,
+      "pop": true,
+      "sleep": false,
+      "ladder": false,
+      "callout": true,
+      "captions": true
+    },
+    "textTransforms": {
+      "banner": {
+        "scale": 1.5,
+        "x": 2,
+        "y": 10,
+        "textOpacity": 1,
+        "boxOpacity": 0
+      },
+      "speed": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "temp": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "pop": {
+        "scale": 1.25,
+        "x": 0,
+        "y": 8,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "sleep": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "ladder": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "callout": {
+        "scale": 0.6,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "captions": {
+        "scale": 1.5,
+        "x": 3,
+        "y": -12,
+        "textOpacity": 1,
+        "boxOpacity": 0
+      }
+    }
+  },
+  "storyboard": {
+    "voiceoverCues": [
+      {
+        "start": 0,
+        "end": 6.563,
+        "lines": [
+          "Deep below a quiet peak,",
+          "something massive is waking up."
+        ]
+      },
+      {
+        "start": 6.563,
+        "end": 15,
+        "lines": [
+          "Two tectonic plates collide,",
+          "pushing rock down into molten heat."
+        ]
+      },
+      {
+        "start": 15,
+        "end": 23.438,
+        "lines": [
+          "Trapped gas bubbles swell",
+          "and race straight up the magma conduit."
+        ]
+      },
+      {
+        "start": 23.438,
+        "end": 33.75,
+        "lines": [
+          "Pressure breaks the summit\u2014",
+          "sending ash and lava skyward!"
+        ]
+      },
+      {
+        "start": 33.75,
+        "end": 45,
+        "lines": [
+          "As the smoke clears, cooled rock",
+          "reshapes the mountain forever."
+        ]
+      }
+    ],
+    "popCues": [
+      {
+        "start": 0,
+        "end": 6.562,
+        "chips": [
+          {
+            "text": "DORMANT VOLCANO",
+            "cls": "is-cyan"
+          },
+          {
+            "text": "QUIET & GREEN",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 6.562,
+        "end": 15,
+        "chips": [
+          {
+            "text": "CROSS-SECTION",
+            "cls": ""
+          },
+          {
+            "text": "SUBDUCTING PLATE",
+            "cls": "is-cyan"
+          },
+          {
+            "text": "H\u2082O RELEASE",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 15,
+        "end": 23.438,
+        "chips": [
+          {
+            "text": "MAGMA CHAMBER",
+            "cls": "is-coral"
+          },
+          {
+            "text": "GAS BUBBLES RISE",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 23.438,
+        "end": 33.75,
+        "chips": [
+          {
+            "text": "ERUPTION!",
+            "cls": "is-coral"
+          },
+          {
+            "text": "ASH & GAS PLUME",
+            "cls": "is-black"
+          },
+          {
+            "text": "DANGER LAVA!",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 33.75,
+        "end": 45,
+        "chips": [
+          {
+            "text": "COOLING LAVA",
+            "cls": "is-black"
+          },
+          {
+            "text": "NEW ROCK LAYERS",
+            "cls": "is-cyan"
+          }
+        ]
+      }
+    ],
+    "calloutCues": []
+  }
+}

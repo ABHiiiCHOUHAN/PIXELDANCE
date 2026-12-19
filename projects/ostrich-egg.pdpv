@@ -40,20 +40,20 @@
       }
     ]
   },
-  "updatedAt": "2026-12-18T20:38:32.510185+00:00",
+  "updatedAt": "2026-12-19T06:14:27.242481+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "2k",
     "safeZoneVisible": false,
     "layerVisibility": {
-      "banner": true,
+      "banner": false,
       "speed": false,
       "temp": false,
-      "pop": true,
+      "pop": false,
       "sleep": false,
       "ladder": false,
-      "callout": true,
-      "captions": true
+      "callout": false,
+      "captions": false
     }
   },
   "storyboard": {

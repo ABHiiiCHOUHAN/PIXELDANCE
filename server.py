@@ -29,6 +29,12 @@ CSRF_TOKEN = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
 PROJECT_ID = os.environ.get("ANTIGRAVITY_PROJECT_ID", "").strip()
 
 ALLOWED_MODELS = {"pro", "flash", "flash_lite"}
+ALLOWED_STYLES = {
+    "pixel-explainer": "pixel_explainer_style.md",
+    "hd-variable-pixel": "studio_variable_pixel_style.md",
+    "3d-cartoon": "3d_cartoon_style.md",
+}
+DEFAULT_STYLE = "pixel-explainer"
 CURRENT_SESSION_MODEL = "Gemini 4 Hydrogen (High)"
 
 MODEL_CATALOG = [
@@ -115,23 +121,68 @@ def serialize_conversation(conv: dict) -> dict:
     }
 
 
-def build_agent_prompt(topic: str, mode: str) -> str:
-    """Build a structured workspace prompt anchored to pixel_explainer_style.md."""
+def build_agent_prompt(topic: str, mode: str, style: str = DEFAULT_STYLE) -> str:
+    """Build a structured workspace prompt anchored to the selected style blueprint .md file."""
+    style_id = style if style in ALLOWED_STYLES else DEFAULT_STYLE
+    blueprint = ALLOWED_STYLES[style_id]
+
     if mode == "refine":
         return (
-            f"In the workspace {ROOT_DIR}, apply this edit request to the live Pixel 3D Explainer "
-            f"(`index.html`, `src/styles.css`, `src/main.js`), following `pixel_explainer_style.md` "
-            f"and preserving the 120 BPM timeline, Instagram Reels 996x1400 safe zones, individual text "
-            f"toggles, 720p/1080p/2K video renderer, and Antigravity chat bridge:\n\n"
+            f"In the workspace {ROOT_DIR}, apply this edit request to the live scene "
+            f"following `{blueprint}` and preserving the 120 BPM timeline, Instagram Reels "
+            f"996x1400 safe zones, individual text toggles, 720p/1080p/2K video renderer, "
+            f"and Antigravity chat bridge:\n\n"
             f"USER REQUEST:\n{topic}"
         )
 
+    if style_id == "3d-cartoon":
+        return (
+            f"In the workspace {ROOT_DIR}, build a NEW vertical (9:16, 1080x1920) Three.js 3D Cartoon "
+            f"reel from scratch code (never as an overlay) to explain the following topic:\n\n"
+            f"TOPIC: {topic}\n\n"
+            f"Follow `{blueprint}` as a 1:1 zero-compromise master spec:\n"
+            f"- Renderer: Dedicated antialias: true, AgXToneMapping (exposure 1.08), PCFSoftShadowMap, "
+            f"devicePixelRatio = 1, 1080x1920 preserveDrawingBuffer: true.\n"
+            f"- Post-processing: HalfFloatType EffectComposer (RenderPass -> GTAOPass -> UnrealBloomPass "
+            f"-> VignetteGrainShader -> OutputPass).\n"
+            f"- Materials & Assets: Rounded/beveled geometry only (RoundedBoxGeometry, LatheGeometry, "
+            f"TubeGeometry), MeshPhysicalMaterial with Fresnel rim + fake SSS + grounding, 512x512 procedural "
+            f"canvas textures, and RoomEnvironment PMREM.\n"
+            f"- Motion: Deterministic Mulberry32 PRNG, spring physics, squash-and-stretch, blinks, and "
+            f"smooth 60fps camera choreography from renderFrame(frameIndex, 60).\n"
+            f"- Register in `src/main.js` and save a matching `.pdpv` file in `projects/` with "
+            f"`settings.pixelStyle: \"3d-cartoon\"`.\n"
+            f"- Verify syntax with `node --check` after editing."
+        )
+
+    if style_id == "hd-variable-pixel":
+        return (
+            f"In the workspace {ROOT_DIR}, build a NEW vertical (9:16, 1080x1920) Three.js scene "
+            f"module from scratch code (do NOT fake it with a post-process overlay) to explain "
+            f"the following topic:\n\n"
+            f"TOPIC: {topic}\n\n"
+            f"Follow `{blueprint}` as a 1:1 technical and aesthetic spec:\n"
+            f"- Per-Object Variable Pixel Density: Use `createVariablePixelMaterial` from "
+            f"`src/shaders/studioPixelMaterials.js` with `textureOpacity: 0.5` (`256` hero / "
+            f"`128` midground / `64` background).\n"
+            f"- Pipeline: Set `useVariablePixelPipeline: true` on the scene return object so it "
+            f"renders with `RenderPass`, `ACESFilmicToneMapping` (exposure `1.08`), `antialias: false`, "
+            f"`devicePixelRatio = 1`, and locked `1080x1920` output.\n"
+            f"- Volumetric Effects & Motion: Use `createVolumetricPlumeMaterial` / FBM smoke & fire "
+            f"and deterministic ballistic shards where applicable. Never add rising orange square waves "
+            f"or flat single-sphere explosions. Drive camera and animation smoothly at 60fps with "
+            f"`CatmullRomCurve3` and `THREE.MathUtils.smoothstep` from deterministic `clampedT`.\n"
+            f"- Register the new scene module in `src/main.js` and save a matching `.pdpv` file in "
+            f"`projects/` with `settings.pixelStyle: \"hd-variable-pixel\"`.\n"
+            f"- Verify syntax with `node --check src/main.js` and the new scene module after editing."
+        )
+
     return (
-        f"In the workspace {ROOT_DIR}, rebuild the 10-second vertical (9:16, 1080x1920) Three.js "
-        f"Pixel 3D Explainer web demo in `index.html`, `src/styles.css`, and `src/main.js` to explain "
-        f"the following new topic:\n\n"
+        f"In the workspace {ROOT_DIR}, build a NEW 10-second vertical (9:16, 1080x1920) Three.js "
+        f"Pixel 3D Explainer scene module from scratch code (do NOT apply a runtime overlay) to "
+        f"explain the following new topic:\n\n"
         f"TOPIC: {topic}\n\n"
-        f"Follow `pixel_explainer_style.md` as a 1:1 technical and aesthetic spec:\n"
+        f"Follow `{blueprint}` as a 1:1 technical and aesthetic spec:\n"
         f"- Renderer: WebGLRenderer (antialias: false) + RenderPixelatedPass(4) (270x480 internal grid, "
         f"1px outlines) + 3-band NearestFilter MeshToonMaterial + Bayer dither/halftone/dot/star textures.\n"
         f"- Framing & Environment: Detailed multi-part 3D cutaway scene centered inside the Instagram Reels "
@@ -139,6 +190,8 @@ def build_agent_prompt(topic: str, mode: str) -> str:
         f"- 120 BPM Sync: Deterministic 0.0s-10.0s (Beats 1-20, 0.5s beats) timeline with beat-synced cuts, "
         f"part highlights, 3D-projected leader-line callouts, 2-line voiceover captions above the 320px bottom "
         f"dead zone, large top topic title, compact mode ladder, and 120 BPM musical chiptune + SFX synth.\n"
+        f"- Register the new scene module in `src/main.js` and save a matching `.pdpv` file in "
+        f"`projects/` with `settings.pixelStyle: \"pixel-explainer\"`.\n"
         f"- Keep all existing controls intact: play/pause/scrub, Clean Mode (H), individual text layer toggles, "
         f"Safe Zone guide, 720p/1080p/2K video renderer, and the Antigravity Topic Chat bridge.\n"
         f"- Verify syntax with `node --check src/main.js` after editing."
@@ -360,14 +413,16 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
 
             mode = "refine" if body.get("mode") == "refine" else "new_topic"
             model = body.get("model") if body.get("model") in ALLOWED_MODELS else "pro"
+            raw_style = str(body.get("style") or DEFAULT_STYLE)
+            style = raw_style if raw_style in ALLOWED_STYLES else DEFAULT_STYLE
             short_title = topic.splitlines()[0][:56]
             title = (f"Edit: {short_title}" if mode == "refine" else f"Pixel Reel: {short_title}").strip()
 
             payload = {
                 "title": title,
                 "model": model,
-                "tags": ["pixel-reels-ui"],
-                "prompt": [{"text": build_agent_prompt(topic, mode)}],
+                "tags": ["pixel-reels-ui", style],
+                "prompt": [{"text": build_agent_prompt(topic, mode, style)}],
             }
             if PROJECT_ID:
                 payload["projectId"] = PROJECT_ID

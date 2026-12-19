@@ -1,0 +1,272 @@
+{
+  "schema": "pixeldance.pdpv.v1",
+  "id": "102-minutes-24s",
+  "name": "102 Minutes in 24 Seconds",
+  "bpm": 120,
+  "duration": 45,
+  "topicBanner": "102 MINUTES IN 24 SECONDS",
+  "scene": {
+    "id": "102-minutes-24s",
+    "rigs": [
+      "manhattan",
+      "cabin",
+      "northImpact",
+      "southImpact",
+      "bushRoom",
+      "pentagon",
+      "collapse"
+    ],
+    "timelineSegments": [
+      {
+        "start": 0,
+        "end": 6.563,
+        "rig": "manhattan",
+        "mode": "08:45 AM"
+      },
+      {
+        "start": 6.563,
+        "end": 12.751,
+        "rig": "cabin",
+        "mode": "08:46 AM"
+      },
+      {
+        "start": 12.751,
+        "end": 19.125,
+        "rig": "northImpact",
+        "mode": "08:46 AM"
+      },
+      {
+        "start": 19.125,
+        "end": 25.875,
+        "rig": "southImpact",
+        "mode": "09:03 AM"
+      },
+      {
+        "start": 25.875,
+        "end": 31.5,
+        "rig": "bushRoom",
+        "mode": "09:05 AM"
+      },
+      {
+        "start": 31.5,
+        "end": 38.25,
+        "rig": "pentagon",
+        "mode": "09:37 AM"
+      },
+      {
+        "start": 38.25,
+        "end": 45,
+        "rig": "collapse",
+        "mode": "10:28 AM"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-19T19:22:26.186119+00:00",
+  "settings": {
+    "audioEnabled": true,
+    "renderResolution": "2k",
+    "pixelStyle": "3d-cartoon",
+    "safeZoneVisible": false,
+    "layerVisibility": {
+      "banner": true,
+      "speed": false,
+      "temp": false,
+      "pop": true,
+      "sleep": false,
+      "ladder": false,
+      "callout": false,
+      "captions": true
+    },
+    "textTransforms": {
+      "banner": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 0
+      },
+      "speed": {
+        "scale": 1.05,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "temp": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "pop": {
+        "scale": 1.65,
+        "x": 0,
+        "y": -4,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "sleep": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "ladder": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "callout": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1
+      },
+      "captions": {
+        "scale": 1.5,
+        "x": 3,
+        "y": -12,
+        "textOpacity": 1,
+        "boxOpacity": 0.45
+      }
+    }
+  },
+  "storyboard": {
+    "voiceoverCues": [
+      {
+        "start": 0,
+        "end": 6.563,
+        "lines": [
+          "\"8:45 AM, New York\u2014a normal morning.",
+          "Sixty seconds later, history breaks.\""
+        ]
+      },
+      {
+        "start": 6.563,
+        "end": 12.751,
+        "lines": [
+          "\"Hijackers storm the cockpit,",
+          "killing transponders.\""
+        ]
+      },
+      {
+        "start": 12.751,
+        "end": 19.125,
+        "lines": [
+          "\"8:46\u2014Flight 11 slams",
+          "into the North Tower.\""
+        ]
+      },
+      {
+        "start": 19.125,
+        "end": 25.875,
+        "lines": [
+          "\"9:03\u2014Flight 175 strikes",
+          "the South Tower on live TV.\""
+        ]
+      },
+      {
+        "start": 25.875,
+        "end": 31.5,
+        "lines": [
+          "\"9:05\u2014Andy Card whispers to Bush:",
+          "'America is under attack.'\""
+        ]
+      },
+      {
+        "start": 31.5,
+        "end": 38.25,
+        "lines": [
+          "\"9:37\u2014Flight 77",
+          "strikes the Pentagon.\""
+        ]
+      },
+      {
+        "start": 38.25,
+        "end": 45,
+        "lines": [
+          "\"By 10:28, both towers collapse\u2014",
+          "changing the world forever.\""
+        ]
+      }
+    ],
+    "popCues": [
+      {
+        "start": 0,
+        "end": 6.563,
+        "chips": [
+          {
+            "text": "08:45 AM \u00b7 NYC",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 6.563,
+        "end": 12.751,
+        "chips": [
+          {
+            "text": "TRANSPONDER: OFF",
+            "cls": "is-coral"
+          }
+        ]
+      },
+      {
+        "start": 12.751,
+        "end": 19.125,
+        "chips": [
+          {
+            "text": "08:46 AM \u00b7 NORTH TOWER",
+            "cls": "is-coral"
+          }
+        ]
+      },
+      {
+        "start": 19.125,
+        "end": 25.875,
+        "chips": [
+          {
+            "text": "09:03 AM \u00b7 LIVE TV",
+            "cls": "is-coral"
+          }
+        ]
+      },
+      {
+        "start": 25.875,
+        "end": 31.5,
+        "chips": [
+          {
+            "text": "09:05 AM \u00b7 BUSH INFORMED",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 31.5,
+        "end": 38.25,
+        "chips": [
+          {
+            "text": "09:37 AM \u00b7 PENTAGON",
+            "cls": "is-coral"
+          }
+        ]
+      },
+      {
+        "start": 38.25,
+        "end": 45,
+        "chips": [
+          {
+            "text": "10:28 AM \u00b7 COLLAPSE",
+            "cls": "is-black"
+          }
+        ]
+      }
+    ],
+    "calloutCues": []
+  }
+}

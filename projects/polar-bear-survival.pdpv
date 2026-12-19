@@ -52,19 +52,19 @@
       }
     ]
   },
-  "updatedAt": "2026-12-18T20:11:11.512960+00:00",
+  "updatedAt": "2026-12-19T06:09:39.912147+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "1080p",
     "safeZoneVisible": false,
     "layerVisibility": {
       "banner": true,
-      "speed": true,
-      "temp": true,
-      "pop": true,
-      "sleep": true,
-      "ladder": true,
-      "callout": true,
+      "speed": false,
+      "temp": false,
+      "pop": false,
+      "sleep": false,
+      "ladder": false,
+      "callout": false,
       "captions": true
     }
   },

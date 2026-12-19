@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Press+Start+2P&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/styles.css" />
@@ -245,22 +245,34 @@
           </div>
 
           <div id="project-file-path" class="project-file-path">
-            projects/rose-life.pdpv
+            projects/102-minutes-24s.pdpv
           </div>
         </div>
 
-        <!-- Timeline Duration Editor (10s / 15s / 20s / 25s / 30s) -->
+        <!-- Timeline Duration Editor (10s / 15s / 20s / 24s / 45s) -->
         <div class="setting-card">
           <div class="card-header">
             <span class="card-title">TIMELINE DURATION</span>
-            <span id="duration-badge" class="card-badge">20S · 40B</span>
+            <span id="duration-badge" class="card-badge">24S · 48B</span>
           </div>
           <div class="dur-grid" role="radiogroup" aria-label="Video Duration">
             <button class="ctrl-btn dur-btn" data-dur="10" type="button">10S</button>
             <button class="ctrl-btn dur-btn" data-dur="15" type="button">15S</button>
-            <button class="ctrl-btn dur-btn is-active" data-dur="20" type="button">20S</button>
-            <button class="ctrl-btn dur-btn" data-dur="25" type="button">25S</button>
-            <button class="ctrl-btn dur-btn" data-dur="30" type="button">30S</button>
+            <button class="ctrl-btn dur-btn" data-dur="20" type="button">20S</button>
+            <button class="ctrl-btn dur-btn is-active" data-dur="24" type="button">24S</button>
+            <button class="ctrl-btn dur-btn" data-dur="45" type="button">45S</button>
+          </div>
+        </div>
+
+        <!-- New Video Generation Style Menu (Scratch Code Blueprints, No Overlay) -->
+        <div class="setting-card style-card">
+          <div class="card-header">
+            <span class="card-title">NEW VIDEO STYLE</span>
+            <span id="pixel-style-badge" class="card-badge">PIXEL_EXPLAINER.MD</span>
+          </div>
+          <select id="pixel-style-select" class="ctrl-select style-select" aria-label="Choose Style for New Video Generation"></select>
+          <div id="pixel-style-desc" class="style-desc">
+            Original 270×480 RenderPixelatedPass, 1px outlines, 3-band toon &amp; Bayer dither.
           </div>
         </div>
 
@@ -332,6 +344,53 @@
             <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="captions" type="button">
               <span class="status-led"></span><span>CAPTIONS</span>
             </button>
+          </div>
+        </div>
+
+        <!-- Simple Selected Text Box Size & Transform Menu -->
+        <div class="setting-card transform-card">
+          <div class="card-header">
+            <span class="card-title">TEXT TRANSFORM</span>
+            <button id="text-reset-btn" class="ctrl-btn mini-btn" type="button" title="Reset selected text size and position">
+              RESET
+            </button>
+          </div>
+          <select id="text-target-select" class="ctrl-select style-select" aria-label="Select text box to transform">
+            <option value="banner">BANNER (TITLE)</option>
+            <option value="speed">SPEED / CLOCK</option>
+            <option value="temp">SCOREBOARD</option>
+            <option value="pop">POP TEXT</option>
+            <option value="sleep">VS / BADGE</option>
+            <option value="ladder">MODE LADDER</option>
+            <option value="callout">CALLOUT BOX</option>
+            <option value="captions">CAPTIONS</option>
+          </select>
+          <div class="transform-sliders">
+            <label class="transform-row">
+              <span class="transform-label">SIZE</span>
+              <input id="text-scale-slider" class="scrub-slider transform-slider" type="range" min="0.5" max="2" step="0.05" value="1" />
+              <span id="text-scale-val" class="transform-val">100%</span>
+            </label>
+            <label class="transform-row">
+              <span class="transform-label">MOVE X</span>
+              <input id="text-x-slider" class="scrub-slider transform-slider" type="range" min="-45" max="45" step="1" value="0" />
+              <span id="text-x-val" class="transform-val">0%</span>
+            </label>
+            <label class="transform-row">
+              <span class="transform-label">MOVE Y</span>
+              <input id="text-y-slider" class="scrub-slider transform-slider" type="range" min="-45" max="45" step="1" value="0" />
+              <span id="text-y-val" class="transform-val">0%</span>
+            </label>
+            <label class="transform-row">
+              <span class="transform-label">TEXT α</span>
+              <input id="text-opacity-slider" class="scrub-slider transform-slider" type="range" min="0" max="1" step="0.05" value="1" />
+              <span id="text-opacity-val" class="transform-val">100%</span>
+            </label>
+            <label class="transform-row">
+              <span class="transform-label">BOX α</span>
+              <input id="box-opacity-slider" class="scrub-slider transform-slider" type="range" min="0" max="1" step="0.05" value="1" />
+              <span id="box-opacity-val" class="transform-val">100%</span>
+            </label>
           </div>
         </div>
       </section>

@@ -47,7 +47,7 @@
       }
     ]
   },
-  "updatedAt": "2026-12-18T20:32:07.770257+00:00",
+  "updatedAt": "2026-12-19T06:10:29.327699+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "2k",
@@ -56,10 +56,10 @@
       "banner": true,
       "speed": false,
       "temp": false,
-      "pop": true,
+      "pop": false,
       "sleep": false,
       "ladder": false,
-      "callout": true,
+      "callout": false,
       "captions": true
     }
   },

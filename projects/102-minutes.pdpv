@@ -1,0 +1,269 @@
+{
+  "schema": "pixeldance.pdpv.v1",
+  "id": "102-minutes",
+  "name": "102 Minutes That Changed The World",
+  "bpm": 120,
+  "duration": 45,
+  "topicBanner": "102 MINUTES \u00b7 09/11/2001",
+  "scene": {
+    "id": "102-minutes",
+    "rigs": [
+      "radar",
+      "eastcoast",
+      "nyc",
+      "dc",
+      "collapse",
+      "aftermath"
+    ],
+    "timelineSegments": [
+      {
+        "start": 0,
+        "end": 5,
+        "rig": "radar",
+        "mode": "08:46 AM"
+      },
+      {
+        "start": 5,
+        "end": 13,
+        "rig": "eastcoast",
+        "mode": "08:46 AM"
+      },
+      {
+        "start": 13,
+        "end": 21,
+        "rig": "nyc",
+        "mode": "09:03 AM"
+      },
+      {
+        "start": 21,
+        "end": 29,
+        "rig": "dc",
+        "mode": "10:03 AM"
+      },
+      {
+        "start": 29,
+        "end": 37,
+        "rig": "collapse",
+        "mode": "10:28 AM"
+      },
+      {
+        "start": 37,
+        "end": 45,
+        "rig": "aftermath",
+        "mode": "GROUNDED"
+      }
+    ]
+  },
+  "updatedAt": "2026-12-19T06:36:14.598852+00:00",
+  "settings": {
+    "audioEnabled": true,
+    "renderResolution": "1080p",
+    "safeZoneVisible": false,
+    "layerVisibility": {
+      "banner": true,
+      "speed": false,
+      "temp": false,
+      "pop": false,
+      "sleep": false,
+      "ladder": false,
+      "callout": false,
+      "captions": true
+    }
+  },
+  "storyboard": {
+    "voiceoverCues": [
+      {
+        "start": 0,
+        "end": 5,
+        "lines": [
+          "\"In just 102 minutes on Sept 11, 2001,",
+          "four hijacked flights rewrote history.\""
+        ]
+      },
+      {
+        "start": 5,
+        "end": 13,
+        "lines": [
+          "\"19 hijackers boarded 4 transcon jets\u2014",
+          "chosen for maximum jet fuel.\""
+        ]
+      },
+      {
+        "start": 13,
+        "end": 21,
+        "lines": [
+          "\"At 8:46 AM Flight 11 hit North Tower;",
+          "at 9:03 AM Flight 175 hit South Tower.\""
+        ]
+      },
+      {
+        "start": 21,
+        "end": 29,
+        "lines": [
+          "\"9:37 AM Flight 77 hit the Pentagon;",
+          "Flight 93 passengers fought back in PA.\""
+        ]
+      },
+      {
+        "start": 29,
+        "end": 37,
+        "lines": [
+          "\"Jet-fuel fires weakened steel cores\u2014",
+          "by 10:28 AM both towers collapsed.\""
+        ]
+      },
+      {
+        "start": 37,
+        "end": 45,
+        "lines": [
+          "\"All civilian airspace shut down\u2014",
+          "changing global security forever.\""
+        ]
+      }
+    ],
+    "popCues": [
+      {
+        "start": 0,
+        "end": 5,
+        "chips": [
+          {
+            "text": "08:46 AM \u2014 EVERYTHING STOPPED",
+            "cls": "is-coral"
+          }
+        ]
+      },
+      {
+        "start": 5,
+        "end": 13,
+        "chips": [
+          {
+            "text": "TRANSPONDER: OFF",
+            "cls": "is-coral"
+          },
+          {
+            "text": "4 U-TURN ARCS",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 13,
+        "end": 21,
+        "chips": [
+          {
+            "text": "LIVE BROADCAST",
+            "cls": "is-coral"
+          },
+          {
+            "text": "8:46 & 9:03 AM NYC",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 21,
+        "end": 29,
+        "chips": [
+          {
+            "text": "9:37 PENTAGON",
+            "cls": "is-coral"
+          },
+          {
+            "text": "10:03 FLIGHT 93 PA",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 29,
+        "end": 37,
+        "chips": [
+          {
+            "text": "09:59 & 10:28 AM",
+            "cls": "is-coral"
+          },
+          {
+            "text": "STEEL CORE FAILURE",
+            "cls": ""
+          }
+        ]
+      },
+      {
+        "start": 37,
+        "end": 45,
+        "chips": [
+          {
+            "text": "4,500+ FLIGHTS GROUNDED",
+            "cls": "is-cyan"
+          },
+          {
+            "text": "AIRSPACE EMPTY",
+            "cls": "is-black"
+          }
+        ]
+      }
+    ],
+    "calloutCues": [
+      {
+        "start": 0.5,
+        "end": 5,
+        "title": "4 RED RADAR BLIPS",
+        "sub": "F11 \u00b7 F175 \u00b7 F77 \u00b7 F93",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-coral",
+        "anchorKey": "radar"
+      },
+      {
+        "start": 5,
+        "end": 13,
+        "title": "BOSTON / NEWARK / D.C.",
+        "sub": "ABRUPT EASTWARD U-TURNS",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-amber",
+        "anchorKey": "arcs"
+      },
+      {
+        "start": 13,
+        "end": 21,
+        "title": "08:46 & 09:03 AM",
+        "sub": "TWIN TOWERS IMPACT",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-coral",
+        "anchorKey": "nyc"
+      },
+      {
+        "start": 21,
+        "end": 29,
+        "title": "FLIGHT 93 \u00b7 10:03 AM",
+        "sub": "SHANKSVILLE, PENNSYLVANIA",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-amber",
+        "anchorKey": "pa"
+      },
+      {
+        "start": 29,
+        "end": 37,
+        "title": "THERMAL STEEL CORE",
+        "sub": "09:59 SOUTH \u00b7 10:28 NORTH",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-coral",
+        "anchorKey": "core"
+      },
+      {
+        "start": 37,
+        "end": 45,
+        "title": "ALL AIRSPACE CLOSED",
+        "sub": "4,500+ FLIGHTS GROUNDED",
+        "boxX": 470,
+        "boxY": 1345,
+        "accent": "accent-cyan",
+        "anchorKey": "radar"
+      }
+    ]
+  }
+}
