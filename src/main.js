@@ -16,6 +16,7 @@ import { createRoseLifeScene } from "./scenes/roseLifeScene.js";
 import { createMinutes102Scene } from "./scenes/minutes102Scene.js";
 import { createMinutes24Scene } from "./scenes/minutes24Scene.js";
 import { initVolcanoCartoonReel } from "./reels/volcanoCartoon/volcanoCartoonMain.js";
+import { initLaikaCartoonReel } from "./reels/laikaCartoon/laikaCartoonMain.js";
 import { initTitanicReel } from "./scenes/titanic1912/titanicScene.js";
 import { getBeatAtTime as getTitanicBeat } from "./scenes/titanic1912/hudOverlay.js";
 import {
@@ -2028,6 +2029,16 @@ function ensureTitanicReel() {
   return titanicReel;
 }
 
+// Dedicated antialias:true AgXToneMapping renderer for Laika 3D Cartoon Reel (lazy-initialized)
+let laikaCartoonReel = null;
+function ensureLaikaCartoonReel() {
+  if (!laikaCartoonReel) {
+    const stageEl = document.getElementById("stage-frame");
+    laikaCartoonReel = initLaikaCartoonReel(stageEl || document.body);
+  }
+  return laikaCartoonReel;
+}
+
 // Move all bike-compare scene children into bikeRoot so switching .pdpv projects swaps 3D worlds cleanly
 for (const child of [...scene.children]) {
   if (
@@ -2128,7 +2139,8 @@ function updateSceneAtTime(t, triggerAudio = false) {
   const is24Minutes = activeSceneId === "102-minutes-24s";
   const isVolcanoCartoon = activeSceneId === "volcano-cartoon";
   const isTitanic = activeSceneId === "titanic-1912";
-  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife || is102Minutes || is24Minutes || isVolcanoCartoon || isTitanic;
+  const isLaika = activeSceneId === "laika-space-dog";
+  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife || is102Minutes || is24Minutes || isVolcanoCartoon || isTitanic || isLaika;
 
   bikeRoot.visible = !isCustomScene;
   polarBearScene.root.visible = isPolarBear;
@@ -2140,17 +2152,27 @@ function updateSceneAtTime(t, triggerAudio = false) {
     const vc = ensureVolcanoCartoonReel();
     vc.domElement.style.display = "block";
     if (titanicReel) titanicReel.domElement.style.display = "none";
+    if (laikaCartoonReel) laikaCartoonReel.domElement.style.display = "none";
     canvas.style.display = "none";
     document.body.classList.add("cartoon-ui");
+  } else if (isLaika) {
+    const lk = ensureLaikaCartoonReel();
+    lk.domElement.style.display = "block";
+    if (volcanoCartoonReel) volcanoCartoonReel.domElement.style.display = "none";
+    if (titanicReel) titanicReel.domElement.style.display = "none";
+    canvas.style.display = "none";
+    document.body.classList.remove("cartoon-ui");
   } else if (isTitanic) {
     const tr = ensureTitanicReel();
     tr.domElement.style.display = "block";
     if (volcanoCartoonReel) volcanoCartoonReel.domElement.style.display = "none";
+    if (laikaCartoonReel) laikaCartoonReel.domElement.style.display = "none";
     canvas.style.display = "none";
     document.body.classList.remove("cartoon-ui");
   } else {
     if (volcanoCartoonReel) volcanoCartoonReel.domElement.style.display = "none";
     if (titanicReel) titanicReel.domElement.style.display = "none";
+    if (laikaCartoonReel) laikaCartoonReel.domElement.style.display = "none";
     canvas.style.display = "block";
     document.body.classList.remove("cartoon-ui");
   }
@@ -2169,7 +2191,7 @@ function updateSceneAtTime(t, triggerAudio = false) {
   );
 
   // Map timeline cleanly to each scene's native duration so 10/15/20/24/45s stretching flows smoothly
-  const nativeDur = isTitanic ? 30.0 : isVolcanoCartoon ? 24.0 : is24Minutes ? 24.0 : is102Minutes ? 45.0 : isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
+  const nativeDur = isTitanic ? 30.0 : isLaika ? 30.0 : isVolcanoCartoon ? 24.0 : is24Minutes ? 24.0 : is102Minutes ? 45.0 : isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
 
   const totalSteps = Math.max(1, Math.round(DURATION / STEP_SEC));
   const stepIdx0 = Math.floor(clampedT / STEP_SEC) % totalSteps;
@@ -2180,6 +2202,13 @@ function updateSceneAtTime(t, triggerAudio = false) {
         const nativeSteps = Math.max(1, Math.round(nativeDur / STEP_SEC));
         const mappedStep = Math.floor((stepIdx0 / totalSteps) * nativeSteps);
         tr.triggerStepAudio(mappedStep, { audioCtx, masterGain, playTone, playNoise, STEP_SEC });
+      }
+    } else if (isLaika) {
+      if (audioEnabled && !audioUserMuted && audioCtx && audioCtx.state === "running") {
+        const lk = ensureLaikaCartoonReel();
+        const nativeSteps = Math.max(1, Math.round(nativeDur / STEP_SEC));
+        const mappedStep = Math.floor((stepIdx0 / totalSteps) * nativeSteps);
+        lk.triggerStepAudio(mappedStep, { audioCtx, masterGain, playTone, playNoise, STEP_SEC });
       }
     } else if (isVolcanoCartoon) {
       if (audioEnabled && !audioUserMuted && audioCtx && audioCtx.state === "running") {
@@ -2250,6 +2279,25 @@ function updateSceneAtTime(t, triggerAudio = false) {
       badgeXText: "",
       starEarned: false,
       hudBorderColor: "",
+    };
+  } else if (isLaika) {
+    const lk = ensureLaikaCartoonReel();
+    lk.renderFrame(sceneT * 60, 60);
+    polarHud = {
+      modeText: sceneT < 4.5 ? "MOSCOW 1957" : sceneT < 10.5 ? "LAUNCH!" : sceneT < 18.5 ? "SPUTNIK 2" : sceneT < 23.5 ? "THE STARS" : "MEMORIAL",
+      modeClass: sceneT >= 4.5 && sceneT < 10.5 ? "is-coral" : "is-real",
+      activeStage: sceneT < 4.5 ? 0 : sceneT < 10.5 ? 1 : sceneT < 18.5 ? 2 : sceneT < 23.5 ? 3 : 4,
+      reStars: 0,
+      cbStars: 0,
+      showBadge: false,
+      badgeIcon: "★",
+      badgeWord: "",
+      badgeFight: false,
+      badgeSelect: false,
+      badgeXHidden: true,
+      badgeXText: "",
+      starEarned: false,
+      hudBorderColor: "#7bffcc",
     };
   } else if (isCustomScene) {
     const activeMod = isPolarBear
@@ -2603,7 +2651,7 @@ function updateSceneAtTime(t, triggerAudio = false) {
           ? minutes102Scene.getCameraPose(sceneT)
           : is24Minutes
             ? minutes24Scene.getCameraPose(sceneT)
-            : isVolcanoCartoon || isTitanic
+            : isVolcanoCartoon || isTitanic || isLaika
               ? { pos: [0, 0, 10], target: [0, 0, 0], fov: 38 }
               : getCameraPose(sceneT);
   // Apply per-clip environment overrides (sky, fog, lighting, pixel density, edge strength)
@@ -2763,7 +2811,9 @@ function updateSceneAtTime(t, triggerAudio = false) {
             ? ["01 HOOK", "02 PLATES", "03 MAGMA", "04 ERUPT!", "05 COOLING"]
             : isTitanic
               ? ["TITANIC", "GALA", "IMPACT", "FREEZING", "12,500 FT"]
-              : ["R1 POWER", "R2 WEIGHT", "R3 MILEAGE", "R4 TECH", "R5 PRICE"];
+              : isLaika
+                ? ["MOSCOW", "LAUNCH!", "SPUTNIK 2", "THE STARS", "MEMORIAL"]
+                : ["R1 POWER", "R2 WEIGHT", "R3 MILEAGE", "R4 TECH", "R5 PRICE"];
 
   for (const el of rungEls) {
     const st = Number(el.dataset.stage);
@@ -2943,7 +2993,7 @@ function renderFrame() {
     currentTime = (currentTime + dt) % DURATION;
   }
   updateSceneAtTime(currentTime, isPlaying);
-  if (activeSceneId !== "volcano-cartoon" && activeSceneId !== "titanic-1912") {
+  if (activeSceneId !== "volcano-cartoon" && activeSceneId !== "titanic-1912" && activeSceneId !== "laika-space-dog") {
     composer.render();
   }
 }
@@ -3080,8 +3130,9 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   const is24Minutes = activeSceneId === "102-minutes-24s";
   const isVolcanoCartoon = activeSceneId === "volcano-cartoon";
   const isTitanic = activeSceneId === "titanic-1912";
-  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife || is102Minutes || is24Minutes || isVolcanoCartoon || isTitanic;
-  const nativeDur = isTitanic ? 30.0 : isVolcanoCartoon ? 24.0 : is24Minutes ? 24.0 : is102Minutes ? 45.0 : isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
+  const isLaika = activeSceneId === "laika-space-dog";
+  const isCustomScene = isPolarBear || isOstrichEgg || isRoseLife || is102Minutes || is24Minutes || isVolcanoCartoon || isTitanic || isLaika;
+  const nativeDur = isTitanic ? 30.0 : isLaika ? 30.0 : isVolcanoCartoon ? 24.0 : is24Minutes ? 24.0 : is102Minutes ? 45.0 : isRoseLife ? 20.0 : isOstrichEgg ? 15.0 : 10.0;
   const sceneT = (clampedT / DURATION) * nativeDur;
 
   const isVs = !isCustomScene && sceneT < 1.5;
@@ -3666,11 +3717,18 @@ async function startVideoRender() {
     updateSceneAtTime(currentTime, audioEnabled && !audioUserMuted);
     const isVcExport = activeSceneId === "volcano-cartoon";
     const isTitanicExport = activeSceneId === "titanic-1912";
-    const isDedicatedExport = isVcExport || isTitanicExport;
+    const isLaikaExport = activeSceneId === "laika-space-dog";
+    const isDedicatedExport = isVcExport || isTitanicExport || isLaikaExport;
     if (!isDedicatedExport) {
       composer.render();
     }
-    const dedicatedReel = isTitanicExport ? ensureTitanicReel() : isVcExport ? ensureVolcanoCartoonReel() : null;
+    const dedicatedReel = isTitanicExport
+      ? ensureTitanicReel()
+      : isLaikaExport
+        ? ensureLaikaCartoonReel()
+        : isVcExport
+          ? ensureVolcanoCartoonReel()
+          : null;
     const srcCanvas = dedicatedReel ? dedicatedReel.domElement : canvas;
     const glCtx = dedicatedReel ? dedicatedReel.renderer.getContext() : renderer.getContext();
     if (glCtx && typeof glCtx.finish === "function") {
@@ -4087,7 +4145,9 @@ function applyProjectData(rawProj) {
                 ? "volcano-cartoon"
                 : proj.scene?.id === "titanic-1912"
                   ? "titanic-1912"
-                  : "classic-350-vs-cb350";
+                  : proj.scene?.id === "laika-space-dog"
+                    ? "laika-space-dog"
+                    : "classic-350-vs-cb350";
   DURATION = Number(proj.duration || 10.0);
   renderBeatTicks();
 
