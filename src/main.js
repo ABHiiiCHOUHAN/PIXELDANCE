@@ -281,6 +281,10 @@ function syncPixelStyleUI() {
   if (pixelStyleDescEl) {
     pixelStyleDescEl.textContent = styleDef.description;
   }
+  const pixelStyleInfoEl = document.getElementById("pixel-style-info");
+  if (pixelStyleInfoEl) {
+    pixelStyleInfoEl.setAttribute("title", `${styleDef.badge}: ${styleDef.description}`);
+  }
 }
 
 function setPixelStyle(styleId, { persist = true } = {}) {
@@ -3020,6 +3024,25 @@ resetBtn.addEventListener("click", () => {
   updateSceneAtTime(0, false);
 });
 
+const stepBackBtn = document.getElementById("step-back-btn");
+const stepFwdBtn = document.getElementById("step-fwd-btn");
+if (stepBackBtn) {
+  stepBackBtn.addEventListener("click", () => {
+    isPlaying = false;
+    playBtn.textContent = "PLAY";
+    currentTime = ((currentTime - BEAT_SEC) % DURATION + DURATION) % DURATION;
+    updateSceneAtTime(currentTime, false);
+  });
+}
+if (stepFwdBtn) {
+  stepFwdBtn.addEventListener("click", () => {
+    isPlaying = false;
+    playBtn.textContent = "PLAY";
+    currentTime = (currentTime + BEAT_SEC) % DURATION;
+    updateSceneAtTime(currentTime, false);
+  });
+}
+
 scrubSlider.addEventListener("input", (e) => {
   isPlaying = false;
   playBtn.textContent = "PLAY";
@@ -4002,12 +4025,42 @@ agOpenAppBtn.addEventListener("click", async () => {
   }
 });
 
-function setChatVisible(visible) {
-  agChatPanel.hidden = !visible;
-  toggleChatBtn.classList.toggle("is-active", visible);
+// Inspector Dock Tab Switching (Scene / Overlays / AI Prompt / Code)
+const inspectorTabs = Array.from(document.querySelectorAll(".inspector-tabs .tab-btn"));
+const inspectorPanels = Array.from(document.querySelectorAll(".inspector-body .tab-panel"));
+function activateInspectorTab(tabId) {
+  for (const btn of inspectorTabs) {
+    const isTarget = btn.dataset.tab === tabId;
+    btn.classList.toggle("is-active", isTarget);
+    btn.setAttribute("aria-selected", String(isTarget));
+  }
+  for (const panel of inspectorPanels) {
+    const isTarget = panel.dataset.panel === tabId;
+    panel.classList.toggle("is-active", isTarget);
+    panel.hidden = !isTarget;
+  }
+  if (tabId === "code" && typeof openCodeModal === "function") {
+    openCodeModal();
+  }
 }
-toggleChatBtn.addEventListener("click", () => setChatVisible(agChatPanel.hidden));
-agHideBtn.addEventListener("click", () => setChatVisible(false));
+for (const btn of inspectorTabs) {
+  btn.addEventListener("click", () => activateInspectorTab(btn.dataset.tab));
+}
+
+function setChatVisible(visible) {
+  if (visible) {
+    activateInspectorTab("ai");
+  } else {
+    activateInspectorTab("scene");
+  }
+  if (toggleChatBtn) toggleChatBtn.classList.toggle("is-active", visible);
+}
+if (toggleChatBtn) {
+  toggleChatBtn.addEventListener("click", () => setChatVisible(agChatPanel.hidden));
+}
+if (agHideBtn) {
+  agHideBtn.addEventListener("click", () => setChatVisible(false));
+}
 
 checkAntigravityHealth();
 
@@ -4333,15 +4386,31 @@ function downloadProjectFile(ext = "pdpv") {
 
 function openCodeModal() {
   const proj = serializeActiveProject();
-  codeModalTitleEl.textContent = `PDPV FILE · ${proj.id}.pdpv`;
-  codeEditorEl.value = JSON.stringify(proj, null, 2);
-  codeErrorEl.hidden = true;
-  codeModalEl.hidden = false;
-  codeEditorEl.focus();
+  if (codeModalTitleEl) codeModalTitleEl.textContent = `${proj.id}.pdpv`;
+  if (codeEditorEl) codeEditorEl.value = JSON.stringify(proj, null, 2);
+  if (codeErrorEl) codeErrorEl.hidden = true;
+  if (inspectorPanels.length > 0) {
+    for (const btn of inspectorTabs) {
+      const isCode = btn.dataset.tab === "code";
+      btn.classList.toggle("is-active", isCode);
+      btn.setAttribute("aria-selected", String(isCode));
+    }
+    for (const panel of inspectorPanels) {
+      const isCode = panel.dataset.panel === "code";
+      panel.classList.toggle("is-active", isCode);
+      panel.hidden = !isCode;
+    }
+  } else if (codeModalEl) {
+    codeModalEl.hidden = false;
+  }
 }
 
 function closeCodeModal() {
-  codeModalEl.hidden = true;
+  if (inspectorPanels.length > 0) {
+    activateInspectorTab("scene");
+  } else if (codeModalEl) {
+    codeModalEl.hidden = true;
+  }
 }
 
 projectSelectEl.addEventListener("change", (e) => {
@@ -4407,19 +4476,19 @@ if (openPdpvBtn && openPdpvInput) {
 }
 
 saveFileBtn.addEventListener("click", () => downloadProjectFile("pdpv"));
-openCodeBtn.addEventListener("click", openCodeModal);
+if (openCodeBtn) openCodeBtn.addEventListener("click", openCodeModal);
 
-codeCloseBtn.addEventListener("click", closeCodeModal);
-codeCancelBtn.addEventListener("click", closeCodeModal);
+if (codeCloseBtn) codeCloseBtn.addEventListener("click", closeCodeModal);
+if (codeCancelBtn) codeCancelBtn.addEventListener("click", closeCodeModal);
 codeDlJsonBtn.addEventListener("click", () => downloadProjectFile("pdpv"));
 codeDlJsBtn.addEventListener("click", () => downloadProjectFile("js"));
 
 codeCopyBtn.addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(codeEditorEl.value);
-    codeCopyBtn.textContent = "COPIED";
+    codeCopyBtn.textContent = "Copied";
     setTimeout(() => {
-      codeCopyBtn.textContent = "COPY";
+      codeCopyBtn.textContent = "Copy";
     }, 1200);
   } catch {
     // Clipboard unavailable

@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="./assets/pixeldance-logo.png" />
-    <title>PIXELDANCE — Classic 350 vs CB350 · 120 BPM Pixel 3D</title>
+    <title>PIXELDANCE Studio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Press+Start+2P&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Press+Start+2P&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/ui/styles.css" />
@@ -21,143 +21,186 @@
       }
     </script>
   </head>
-  <body>
-    <header class="site-header" aria-label="PIXELDANCE Header">
-      <div class="header-brand">
-        <img src="./assets/pixeldance-logo.png" alt="PIXELDANCE Logo" class="header-logo" />
-        <span class="header-name">PIXELDANCE</span>
+  <body class="dark-ui">
+    <!-- Zone 1: 48px Top Studio Bar -->
+    <header class="topbar" aria-label="Studio Toolbar">
+      <div class="topbar-left">
+        <div class="brand-lockup">
+          <img src="./assets/pixeldance-logo.png" alt="PIXELDANCE" class="brand-logo" />
+          <span class="brand-name">PIXELDANCE</span>
+        </div>
+
+        <div class="topbar-divider" aria-hidden="true"></div>
+
+        <div class="project-bar">
+          <span class="topbar-label">Project</span>
+          <select id="project-select" class="ui-select project-select" aria-label="Select Project"></select>
+          <button id="new-project-btn" class="ui-btn ui-btn-ghost" type="button" title="New Project">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>New</span>
+          </button>
+          <input id="open-pdpv-input" type="file" accept=".pdpv,.json" hidden />
+          <button id="open-pdpv-btn" class="ui-btn ui-btn-ghost" type="button" title="Open local .pdpv file">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span>Open</span>
+          </button>
+          <button id="save-file-btn" class="ui-btn ui-btn-ghost" type="button" title="Save .pdpv file (Cmd/Ctrl+S)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            <span>Save</span>
+          </button>
+          <span id="autosave-badge" class="status-pill">Saved</span>
+        </div>
+
+        <!-- Inline New Project Popover -->
+        <div id="new-project-form" class="new-project-popover" hidden>
+          <input
+            id="new-project-name"
+            class="ui-input"
+            type="text"
+            maxlength="60"
+            placeholder="Project name (e.g. Volcano)"
+          />
+          <button id="create-project-confirm" class="ui-btn ui-btn-cta-green" type="button">Create</button>
+          <button id="create-project-cancel" class="ui-btn ui-btn-ghost" type="button">Cancel</button>
+        </div>
       </div>
-      <button
-        id="theme-btn"
-        class="bulb-btn"
-        type="button"
-        aria-label="Toggle Light / Dark UI"
-        aria-pressed="false"
-        title="Toggle Dark / Light UI (D)"
-      >
-        <svg class="bulb-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-          <path class="bulb-glass" d="M9 18h6v2H9v-2zm1 3h4v1h-4v-1zM12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z" />
-          <path d="M9 17h6" />
-        </svg>
-      </button>
-    </header>
-    <main id="app" class="app-shell">
-      <div class="stage-column">
-        <section id="stage-frame" class="stage-frame" aria-label="1080x1920 9:16 Pixel 3D Stage">
-        <canvas id="webgl-canvas" width="1080" height="1920"></canvas>
 
-        <!-- Crisp 1px Leader-Line Vector Overlay -->
-        <svg
-          id="leader-svg"
-          class="leader-svg"
-          viewBox="0 0 1080 1920"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        ></svg>
-
-        <!-- HUD Layer (Instagram Reels 996x1400 Safe Zone inside 1080x1920) -->
-        <div id="hud-layer" class="hud-layer">
-          <!-- Optional Safe Zone Guide Overlay -->
-          <div id="safe-zone-guide" class="safe-zone-guide" hidden>
-            <span class="safe-zone-tag">REELS SAFE ZONE 996×1400</span>
-          </div>
-
-          <!-- Big Prominent Topic Title (Below 108px Top Dead Zone) -->
-          <div id="topic-banner" class="topic-banner">CLASSIC 350 VS CB350</div>
-
-          <!-- Compact Top-Left Round/Time-Scale Pill -->
-          <div id="speed-pill" class="speed-pill is-real">
-            <span id="speed-icon" class="speed-icon">▶</span>
-            <span id="speed-label">350CC VS.</span>
-          </div>
-
-          <!-- Compact Top-Right 8-Bit Scoreboard (Clears 120px Right Dead Zone) -->
-          <div id="telemetry-pill" class="telemetry-pill scoreboard-pill" aria-label="RE vs Honda 8-bit Scoreboard">
-            <div class="score-hdr">SCORE ★</div>
-            <div class="telemetry-row">
-              <span class="tele-key score-re">RE</span>
-              <span id="score-re-stars" class="score-stars is-re">☆☆☆☆</span>
-            </div>
-            <div class="telemetry-row">
-              <span class="tele-key score-cb">CB</span>
-              <span id="score-cb-stars" class="score-stars is-cb">☆☆☆☆</span>
-            </div>
-          </div>
-
-          <!-- Compact Right-Side Round Ladder (Clears 120px Right Dead Zone) -->
-          <aside id="rpm-ladder" class="rpm-ladder" aria-label="120 BPM Battle Round Ladder">
-            <div class="ladder-header">ROUND</div>
-            <div class="ladder-rungs">
-              <div class="ladder-rung" data-stage="0">
-                <span class="rung-bar"></span>
-                <span class="rung-text">R1 POWER</span>
-              </div>
-              <div class="ladder-rung" data-stage="1">
-                <span class="rung-bar"></span>
-                <span class="rung-text">R2 WEIGHT</span>
-              </div>
-              <div class="ladder-rung" data-stage="2">
-                <span class="rung-bar"></span>
-                <span class="rung-text">R3 MILEAGE</span>
-              </div>
-              <div class="ladder-rung" data-stage="3">
-                <span class="rung-bar"></span>
-                <span class="rung-text">R4 TECH</span>
-              </div>
-              <div class="ladder-rung" data-stage="4">
-                <span class="rung-bar"></span>
-                <span class="rung-text">R5 PRICE</span>
-              </div>
-            </div>
-            <div id="bpm-readout" class="ladder-bpm">BEAT 01</div>
-          </aside>
-
-          <!-- Arcade VS. / Select Your Bike Cursor Badge -->
-          <div id="sleep-badge" class="sleep-badge" hidden>
-            <span id="sleep-icon" class="sleep-moon">⚡</span>
-            <span id="sleep-word" class="sleep-word">350CC BATTLE — FIGHT!</span>
-            <span id="sleep-x" class="sleep-x" hidden>FIGHT!</span>
-          </div>
-
-          <!-- Dynamic Callout Box Layer -->
-          <div id="callout-layer" class="callout-layer"></div>
-
-          <!-- Compact On-Screen Text Pop + 2-Line Voiceover Caption (Above 320px Bottom Dead Zone) -->
-          <div id="headline-pop" class="headline-pop"></div>
-          <div id="vo-caption" class="vo-caption"></div>
-
-          <!-- Beat Pulse Dot (Inside Safe Zone) -->
-          <div id="beat-dot" class="beat-dot" title="120 BPM Beat Sync"></div>
+      <div class="topbar-right">
+        <div class="utility-group">
+          <button id="audio-btn" class="ui-btn ui-btn-icon is-active" type="button" title="Toggle Audio (M)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <span>SFX</span>
+          </button>
+          <button id="safe-zone-btn" class="ui-btn ui-btn-icon" type="button" title="Toggle Reels Safe Zone">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+            <span>Safe</span>
+          </button>
+          <button id="clean-btn" class="ui-btn ui-btn-icon" type="button" title="Clean Preview Mode (H)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            <span>Clean</span>
+          </button>
         </div>
 
-          <!-- Clean Mode Exit Button -->
-        <button
-          id="exit-clean-btn"
-          class="exit-clean-btn"
-          type="button"
-          title="Show Controls (H)"
-        >
-          SHOW UI [H]
+        <div class="segmented" role="radiogroup" aria-label="Export Resolution">
+          <button class="seg-btn res-btn" data-res="720p" type="button">720p</button>
+          <button class="seg-btn res-btn is-active" data-res="1080p" type="button">1080p</button>
+          <button class="seg-btn res-btn" data-res="2k" type="button">2K</button>
+        </div>
+
+        <button id="render-btn" class="ui-btn ui-btn-cta-green" type="button" title="Export 9:16 Video">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export Video</span>
         </button>
+      </div>
+    </header>
 
-        <!-- Render Progress Overlay -->
-        <div id="render-overlay" class="render-overlay" hidden>
-          <div class="render-card">
-            <div id="render-status" class="render-status">RENDERING 1080P...</div>
-            <div class="render-bar-track">
-              <div id="render-bar-fill" class="render-bar-fill"></div>
+    <!-- 3-Zone Studio Grid Shell -->
+    <main id="app" class="studio-shell">
+      <!-- Zone 2: Center Viewport + Floating Transport Bar -->
+      <section class="viewport-zone" aria-label="9:16 Preview Viewport">
+        <div class="stage-wrap">
+          <section id="stage-frame" class="stage-frame" aria-label="1080x1920 9:16 Stage">
+            <canvas id="webgl-canvas" width="1080" height="1920"></canvas>
+
+            <svg
+              id="leader-svg"
+              class="leader-svg"
+              viewBox="0 0 1080 1920"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            ></svg>
+
+            <!-- HUD Layer (996x1400 Reels Safe Zone inside 1080x1920) -->
+            <div id="hud-layer" class="hud-layer">
+              <div id="safe-zone-guide" class="safe-zone-guide" hidden>
+                <span class="safe-zone-tag">REELS SAFE ZONE 996×1400</span>
+              </div>
+
+              <div id="topic-banner" class="topic-banner">CLASSIC 350 VS CB350</div>
+
+              <div id="speed-pill" class="speed-pill is-real">
+                <span id="speed-icon" class="speed-icon">▶</span>
+                <span id="speed-label">350CC VS.</span>
+              </div>
+
+              <div id="telemetry-pill" class="telemetry-pill scoreboard-pill" aria-label="Scoreboard">
+                <div class="score-hdr">SCORE ★</div>
+                <div class="telemetry-row">
+                  <span class="tele-key score-re">RE</span>
+                  <span id="score-re-stars" class="score-stars is-re">☆☆☆☆</span>
+                </div>
+                <div class="telemetry-row">
+                  <span class="tele-key score-cb">CB</span>
+                  <span id="score-cb-stars" class="score-stars is-cb">☆☆☆☆</span>
+                </div>
+              </div>
+
+              <aside id="rpm-ladder" class="rpm-ladder" aria-label="Stage Ladder">
+                <div class="ladder-header">ROUND</div>
+                <div class="ladder-rungs">
+                  <div class="ladder-rung" data-stage="0">
+                    <span class="rung-bar"></span>
+                    <span class="rung-text">R1 POWER</span>
+                  </div>
+                  <div class="ladder-rung" data-stage="1">
+                    <span class="rung-bar"></span>
+                    <span class="rung-text">R2 WEIGHT</span>
+                  </div>
+                  <div class="ladder-rung" data-stage="2">
+                    <span class="rung-bar"></span>
+                    <span class="rung-text">R3 MILEAGE</span>
+                  </div>
+                  <div class="ladder-rung" data-stage="3">
+                    <span class="rung-bar"></span>
+                    <span class="rung-text">R4 TECH</span>
+                  </div>
+                  <div class="ladder-rung" data-stage="4">
+                    <span class="rung-bar"></span>
+                    <span class="rung-text">R5 PRICE</span>
+                  </div>
+                </div>
+                <div id="bpm-readout" class="ladder-bpm">BEAT 01</div>
+              </aside>
+
+              <div id="sleep-badge" class="sleep-badge" hidden>
+                <span id="sleep-icon" class="sleep-moon">⚡</span>
+                <span id="sleep-word" class="sleep-word">350CC BATTLE — FIGHT!</span>
+                <span id="sleep-x" class="sleep-x" hidden>FIGHT!</span>
+              </div>
+
+              <div id="callout-layer" class="callout-layer"></div>
+              <div id="headline-pop" class="headline-pop"></div>
+              <div id="vo-caption" class="vo-caption"></div>
+              <div id="beat-dot" class="beat-dot" title="120 BPM Beat Sync"></div>
             </div>
-            <div id="render-meta" class="render-meta">0.00s / 10.00s</div>
-            <button id="cancel-render-btn" class="ctrl-btn" type="button">CANCEL</button>
-          </div>
-        </div>
-      </section>
 
-      <!-- Transport Bar Box (Playback + 120 BPM Scrubber Only) -->
-      <footer id="controls-bar" class="setting-card transport-bar" aria-label="Playback Transport">
-        <div class="transport-row">
-          <button id="play-btn" class="ctrl-btn ctrl-primary" type="button">PAUSE</button>
-          <button id="reset-btn" class="ctrl-btn" type="button" title="Reset to 0.00s">0.0s</button>
+            <button id="exit-clean-btn" class="exit-clean-btn" type="button" title="Show Studio UI (H)">
+              Show UI [H]
+            </button>
+
+            <div id="render-overlay" class="render-overlay" hidden>
+              <div class="render-card">
+                <div id="render-status" class="render-status">Exporting 1080p...</div>
+                <div class="render-bar-track">
+                  <div id="render-bar-fill" class="render-bar-fill"></div>
+                </div>
+                <div id="render-meta" class="render-meta">0.00s / 10.00s</div>
+                <button id="cancel-render-btn" class="ui-btn ui-btn-cta-red" type="button">Cancel</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Floating Transport Bar -->
+        <footer id="controls-bar" class="transport-bar" aria-label="Playback Transport">
+          <button id="play-btn" class="ui-btn ui-btn-cta-red transport-play" type="button">PAUSE</button>
+          <button id="step-back-btn" class="ui-btn ui-btn-icon" type="button" title="Step Back 1 Beat (←)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+          </button>
+          <button id="step-fwd-btn" class="ui-btn ui-btn-icon" type="button" title="Step Forward 1 Beat (→)">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          </button>
+          <button id="reset-btn" class="ui-btn ui-btn-ghost transport-reset" type="button" title="Reset to 0.00s">0.0s</button>
 
           <div class="scrub-wrap">
             <input
@@ -168,307 +211,226 @@
               max="10"
               step="0.01"
               value="0"
-              aria-label="Timeline Scrub (0 to 10 seconds)"
+              aria-label="Timeline Scrub"
             />
             <div id="beat-ticks" class="beat-ticks" aria-hidden="true"></div>
           </div>
 
           <div id="time-readout" class="time-readout">00.00s · B01</div>
-        </div>
-      </footer>
-      </div>
-
-      <!-- Column 2: Simplified Studio Settings (Project .pdpv + Render + Text Layers) -->
-      <section id="settings-column" class="settings-column" aria-label="Studio Settings">
-        <!-- Quick Stage Toggles -->
-        <div class="setting-card stage-toggles-card">
-          <div class="cmy-dither-bar" aria-hidden="true"></div>
-          <div class="brand-toolbar">
-            <button id="audio-btn" class="ctrl-btn toggle-card is-active" type="button" title="Toggle 120 BPM Chiptune & SFX (M)">
-              <span class="status-led"></span><span>SFX</span>
-            </button>
-            <button id="clean-btn" class="ctrl-btn toggle-card" type="button" title="Clean Canvas Mode (H)">
-              <span class="status-led"></span><span>CLEAN</span>
-            </button>
-            <button id="safe-zone-btn" class="ctrl-btn toggle-card" type="button" title="Toggle Reels Safe Zone">
-              <span class="status-led"></span><span>SAFE</span>
-            </button>
-            <button id="toggle-chat-btn" class="ctrl-btn toggle-card is-active" type="button" title="Show/Hide Antigravity IDE">
-              <span class="status-led"></span><span>IDE</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Project (.pdpv Video File) Box -->
-        <div class="setting-card project-card">
-          <div class="card-header">
-            <span class="card-title">PROJECT (.PDPV)</span>
-            <span id="autosave-badge" class="card-badge">AUTOSAVE</span>
-          </div>
-
-          <div class="project-select-row">
-            <select id="project-select" class="ctrl-select project-select" aria-label="Select Reel Project"></select>
-            <button id="new-project-btn" class="ctrl-btn mini-btn" type="button" title="Add New Reel Project">
-              + NEW
-            </button>
-          </div>
-
-          <div id="new-project-form" class="sub-box new-project-form" hidden>
-            <input
-              id="new-project-name"
-              class="project-name-input"
-              type="text"
-              maxlength="60"
-              placeholder="New project name (e.g. Volcano)"
-            />
-            <div class="new-project-actions">
-              <button id="create-project-confirm" class="ctrl-btn ctrl-primary mini-btn" type="button">
-                CREATE
-              </button>
-              <button id="create-project-cancel" class="ctrl-btn mini-btn" type="button">
-                CANCEL
-              </button>
-            </div>
-          </div>
-
-          <div class="project-actions-3">
-            <input id="open-pdpv-input" type="file" accept=".pdpv,.json" hidden />
-            <button id="open-pdpv-btn" class="ctrl-btn mini-btn" type="button" title="Open & Play Local .pdpv Project Video File">
-              OPEN .PDPV
-            </button>
-            <button id="save-file-btn" class="ctrl-btn mini-btn" type="button" title="Download Self-Contained .pdpv Project File (Cmd/Ctrl+S)">
-              SAVE .PDPV
-            </button>
-            <button id="open-code-btn" class="ctrl-btn mini-btn" type="button" title="Inspect / Edit .pdpv Source">
-              CODE
-            </button>
-          </div>
-
-          <div id="project-file-path" class="project-file-path">
-            projects/102-minutes-24s.pdpv
-          </div>
-        </div>
-
-        <!-- Timeline Duration Editor (10s / 15s / 20s / 24s / 45s) -->
-        <div class="setting-card">
-          <div class="card-header">
-            <span class="card-title">TIMELINE DURATION</span>
-            <span id="duration-badge" class="card-badge">24S · 48B</span>
-          </div>
-          <div class="dur-grid" role="radiogroup" aria-label="Video Duration">
-            <button class="ctrl-btn dur-btn" data-dur="10" type="button">10S</button>
-            <button class="ctrl-btn dur-btn" data-dur="15" type="button">15S</button>
-            <button class="ctrl-btn dur-btn" data-dur="20" type="button">20S</button>
-            <button class="ctrl-btn dur-btn is-active" data-dur="24" type="button">24S</button>
-            <button class="ctrl-btn dur-btn" data-dur="45" type="button">45S</button>
-          </div>
-        </div>
-
-        <!-- New Video Generation Style Menu (Scratch Code Blueprints, No Overlay) -->
-        <div class="setting-card style-card">
-          <div class="card-header">
-            <span class="card-title">NEW VIDEO STYLE</span>
-            <span id="pixel-style-badge" class="card-badge">PIXEL_EXPLAINER.MD</span>
-          </div>
-          <select id="pixel-style-select" class="ctrl-select style-select" aria-label="Choose Style for New Video Generation"></select>
-          <div id="pixel-style-desc" class="style-desc">
-            Original 270×480 RenderPixelatedPass, 1px outlines, 3-band toon &amp; Bayer dither.
-          </div>
-        </div>
-
-        <!-- Video Render / Export Box -->
-        <div class="setting-card">
-          <div class="card-header">
-            <span class="card-title">VIDEO RENDER</span>
-            <span class="card-badge">9:16 WEBM/MP4</span>
-          </div>
-          <div class="res-grid" role="radiogroup" aria-label="Render Resolution">
-            <button class="ctrl-btn res-btn" data-res="720p" type="button">
-              <span class="res-name">720P</span>
-              <span class="res-dim">720×1280</span>
-            </button>
-            <button class="ctrl-btn res-btn is-active" data-res="1080p" type="button">
-              <span class="res-name">1080P</span>
-              <span class="res-dim">1080×1920</span>
-            </button>
-            <button class="ctrl-btn res-btn" data-res="2k" type="button">
-              <span class="res-name">2K</span>
-              <span class="res-dim">1440×2560</span>
-            </button>
-          </div>
-          <button
-            id="render-btn"
-            class="ctrl-btn ctrl-render full-btn"
-            type="button"
-            title="Render 10s 9:16 Video with Active HUD & Audio"
-          >
-            RENDER VIDEO ▶
-          </button>
-        </div>
-
-        <!-- Individual Text & HUD Overlay Toggles (Preserved in full) -->
-        <div class="setting-card">
-          <div class="card-header">
-            <span class="card-title">TEXT &amp; HUD LAYERS</span>
-            <button
-              id="toggle-all-text-btn"
-              class="ctrl-btn mini-btn"
-              type="button"
-              title="Toggle all text layers on/off"
-            >
-              ALL OFF
-            </button>
-          </div>
-          <div class="card-grid-2" aria-label="Individual Text Layer Toggles">
-            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="banner" type="button">
-              <span class="status-led"></span><span>BANNER</span>
-            </button>
-            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="speed" type="button">
-              <span class="status-led"></span><span>SPEED</span>
-            </button>
-            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="temp" type="button">
-              <span class="status-led"></span><span>SCORE ★</span>
-            </button>
-            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="pop" type="button">
-              <span class="status-led"></span><span>POP TEXT</span>
-            </button>
-            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="sleep" type="button">
-              <span class="status-led"></span><span>VS / PICK</span>
-            </button>
-            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="ladder" type="button">
-              <span class="status-led"></span><span>LADDER</span>
-            </button>
-            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="callout" type="button">
-              <span class="status-led"></span><span>CALLOUT</span>
-            </button>
-            <button class="ctrl-btn layer-btn toggle-card is-active" data-layer="captions" type="button">
-              <span class="status-led"></span><span>CAPTIONS</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Simple Selected Text Box Size & Transform Menu -->
-        <div class="setting-card transform-card">
-          <div class="card-header">
-            <span class="card-title">TEXT TRANSFORM</span>
-            <button id="text-reset-btn" class="ctrl-btn mini-btn" type="button" title="Reset selected text size and position">
-              RESET
-            </button>
-          </div>
-          <select id="text-target-select" class="ctrl-select style-select" aria-label="Select text box to transform">
-            <option value="banner">BANNER (TITLE)</option>
-            <option value="speed">SPEED / CLOCK</option>
-            <option value="temp">SCOREBOARD</option>
-            <option value="pop">POP TEXT</option>
-            <option value="sleep">VS / BADGE</option>
-            <option value="ladder">MODE LADDER</option>
-            <option value="callout">CALLOUT BOX</option>
-            <option value="captions">CAPTIONS</option>
-          </select>
-          <div class="transform-sliders">
-            <label class="transform-row">
-              <span class="transform-label">SIZE</span>
-              <input id="text-scale-slider" class="scrub-slider transform-slider" type="range" min="0.5" max="2" step="0.05" value="1" />
-              <span id="text-scale-val" class="transform-val">100%</span>
-            </label>
-            <label class="transform-row">
-              <span class="transform-label">MOVE X</span>
-              <input id="text-x-slider" class="scrub-slider transform-slider" type="range" min="-45" max="45" step="1" value="0" />
-              <span id="text-x-val" class="transform-val">0%</span>
-            </label>
-            <label class="transform-row">
-              <span class="transform-label">MOVE Y</span>
-              <input id="text-y-slider" class="scrub-slider transform-slider" type="range" min="-45" max="45" step="1" value="0" />
-              <span id="text-y-val" class="transform-val">0%</span>
-            </label>
-            <label class="transform-row">
-              <span class="transform-label">TEXT α</span>
-              <input id="text-opacity-slider" class="scrub-slider transform-slider" type="range" min="0" max="1" step="0.05" value="1" />
-              <span id="text-opacity-val" class="transform-val">100%</span>
-            </label>
-            <label class="transform-row">
-              <span class="transform-label">BOX α</span>
-              <input id="box-opacity-slider" class="scrub-slider transform-slider" type="range" min="0" max="1" step="0.05" value="1" />
-              <span id="box-opacity-val" class="transform-val">100%</span>
-            </label>
-          </div>
-        </div>
+        </footer>
       </section>
 
-      <!-- Column 3: Unified Antigravity IDE Bridge -->
-      <aside id="ag-chat-panel" class="ag-column" aria-label="Antigravity IDE Studio">
-        <div class="setting-card ag-unified-card">
-          <div class="card-header">
-            <div class="ag-title-wrap">
-              <span id="ag-status-dot" class="ag-dot"></span>
-              <span class="card-title">ANTIGRAVITY IDE</span>
-            </div>
-            <div class="ag-header-actions">
-              <button id="ag-open-app-btn" class="ctrl-btn mini-btn" type="button" title="Open Antigravity IDE">
-                OPEN IDE
-              </button>
-              <button id="ag-hide-btn" class="ctrl-btn mini-btn" type="button" title="Hide Antigravity Panel">×</button>
-            </div>
-          </div>
+      <!-- Zone 3: 340px Fixed Tabbed Right Inspector Dock -->
+      <aside class="inspector-dock" aria-label="Inspector Dock">
+        <nav class="inspector-tabs" role="tablist" aria-label="Inspector Sections">
+          <button class="tab-btn is-active" data-tab="scene" role="tab" aria-selected="true" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Scene</span>
+          </button>
+          <button class="tab-btn" data-tab="overlays" role="tab" aria-selected="false" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+            <span>Overlays</span>
+          </button>
+          <button class="tab-btn" data-tab="ai" role="tab" aria-selected="false" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+            <span>AI Prompt</span>
+          </button>
+          <button class="tab-btn" data-tab="code" role="tab" aria-selected="false" type="button">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>Code</span>
+          </button>
+        </nav>
 
-          <div class="sub-box ag-compact-meta">
-            <div class="ag-kv-row">
-              <span id="ag-current-model" class="ag-kv-val is-amber">Gemini 4 Hydrogen (High)</span>
-              <select id="ag-model-select" class="ctrl-select ag-model-select" aria-label="Antigravity Dispatch Model">
-                <option value="pro" selected>PRO (Neon)</option>
-                <option value="flash">Hydrogen</option>
-                <option value="flash_lite">Flash Lite</option>
-              </select>
-            </div>
-            <div id="ag-quota-note" class="ag-quota-note">Checking Antigravity IDE...</div>
-          </div>
-
-          <div id="ag-chat-log" class="ag-chat-log" aria-live="polite">
-            <div class="ag-msg ag-msg-sys">
-              <div class="ag-msg-role">ANTIGRAVITY IDE</div>
-              <div class="ag-msg-text">
-                Paste any topic or scene tweak below and press START. Builds on 120 BPM PIXELDANCE blueprint and reloads automatically.
+        <div class="inspector-body">
+          <!-- Tab 1: Scene (Length + Look) -->
+          <section class="tab-panel is-active" data-panel="scene" role="tabpanel">
+            <div class="panel-section">
+              <div class="section-head">
+                <span class="section-title">Length</span>
+                <span id="duration-badge" class="section-meta">24S · 48B</span>
+              </div>
+              <div class="dur-grid" role="radiogroup" aria-label="Video Length">
+                <button class="ui-btn dur-btn" data-dur="10" type="button">10s</button>
+                <button class="ui-btn dur-btn" data-dur="15" type="button">15s</button>
+                <button class="ui-btn dur-btn" data-dur="20" type="button">20s</button>
+                <button class="ui-btn dur-btn is-active" data-dur="24" type="button">24s</button>
+                <button class="ui-btn dur-btn" data-dur="45" type="button">45s</button>
               </div>
             </div>
-          </div>
 
-          <div class="ag-compose">
-            <textarea
-              id="ag-topic-input"
-              class="ag-textarea"
-              rows="2"
-              placeholder="Topic (e.g. 'How lightning forms') or scene edit..."
-            ></textarea>
-            <button id="ag-start-btn" class="ctrl-btn ctrl-primary full-btn ag-start-btn" type="button">
-              START ▶
-            </button>
-          </div>
+            <div class="panel-section">
+              <div class="section-head">
+                <span class="section-title">Look</span>
+                <span
+                  id="pixel-style-info"
+                  class="info-tip"
+                  title="Style blueprint used when generating new scenes"
+                >
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  <span id="pixel-style-badge" class="sr-only">PIXEL_EXPLAINER.MD</span>
+                </span>
+              </div>
+              <select id="pixel-style-select" class="ui-select full-width" aria-label="Look"></select>
+              <div id="pixel-style-desc" class="sr-only"></div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-head">
+                <span class="section-title">Source File</span>
+              </div>
+              <div id="project-file-path" class="file-path-chip">
+                projects/102-minutes-24s.pdpv
+              </div>
+            </div>
+          </section>
+
+          <!-- Tab 2: Overlays (Captions & Badges + Text Style) -->
+          <section class="tab-panel" data-panel="overlays" role="tabpanel" hidden>
+            <div class="panel-section">
+              <div class="section-head">
+                <span class="section-title">Captions &amp; Badges</span>
+                <button id="toggle-all-text-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button">
+                  All Off
+                </button>
+              </div>
+              <div class="chip-grid" aria-label="Captions and Badges Toggles">
+                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="banner" type="button">
+                  <span class="chip-dot"></span><span>Banner</span>
+                </button>
+                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="speed" type="button">
+                  <span class="chip-dot"></span><span>Status</span>
+                </button>
+                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="temp" type="button">
+                  <span class="chip-dot"></span><span>Score</span>
+                </button>
+                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="pop" type="button">
+                  <span class="chip-dot"></span><span>Pop Chips</span>
+                </button>
+                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="sleep" type="button">
+                  <span class="chip-dot"></span><span>Badge</span>
+                </button>
+                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="ladder" type="button">
+                  <span class="chip-dot"></span><span>Ladder</span>
+                </button>
+                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="callout" type="button">
+                  <span class="chip-dot"></span><span>Callouts</span>
+                </button>
+                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="captions" type="button">
+                  <span class="chip-dot"></span><span>Captions</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-head">
+                <span class="section-title">Text Style</span>
+                <button id="text-reset-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button">
+                  Reset
+                </button>
+              </div>
+              <select id="text-target-select" class="ui-select full-width" aria-label="Select overlay layer">
+                <option value="banner">Banner (Title)</option>
+                <option value="speed">Status Pill</option>
+                <option value="temp">Scoreboard</option>
+                <option value="pop">Pop Chips</option>
+                <option value="sleep">VS / Badge</option>
+                <option value="ladder">Stage Ladder</option>
+                <option value="callout">Callout Box</option>
+                <option value="captions">Captions</option>
+              </select>
+              <div class="slider-stack">
+                <label class="slider-row">
+                  <span class="slider-label">Size</span>
+                  <input id="text-scale-slider" class="ui-range transform-slider" type="range" min="0.5" max="2" step="0.05" value="1" />
+                  <span id="text-scale-val" class="slider-val">100%</span>
+                </label>
+                <label class="slider-row">
+                  <span class="slider-label">Move X</span>
+                  <input id="text-x-slider" class="ui-range transform-slider" type="range" min="-45" max="45" step="1" value="0" />
+                  <span id="text-x-val" class="slider-val">0%</span>
+                </label>
+                <label class="slider-row">
+                  <span class="slider-label">Move Y</span>
+                  <input id="text-y-slider" class="ui-range transform-slider" type="range" min="-45" max="45" step="1" value="0" />
+                  <span id="text-y-val" class="slider-val">0%</span>
+                </label>
+                <label class="slider-row">
+                  <span class="slider-label">Text α</span>
+                  <input id="text-opacity-slider" class="ui-range transform-slider" type="range" min="0" max="1" step="0.05" value="1" />
+                  <span id="text-opacity-val" class="slider-val">100%</span>
+                </label>
+                <label class="slider-row">
+                  <span class="slider-label">Box α</span>
+                  <input id="box-opacity-slider" class="ui-range transform-slider" type="range" min="0" max="1" step="0.05" value="1" />
+                  <span id="box-opacity-val" class="slider-val">100%</span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tab 3: AI Prompt (Antigravity IDE Bridge) -->
+          <section id="ag-chat-panel" class="tab-panel tab-panel-fill" data-panel="ai" role="tabpanel" hidden>
+            <div class="ag-meta-bar">
+              <div class="ag-status-row">
+                <span id="ag-status-dot" class="ag-dot"></span>
+                <span id="ag-current-model" class="ag-model-name">Gemini 4 Hydrogen</span>
+                <button id="ag-open-app-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button" title="Focus Antigravity IDE">
+                  Open IDE
+                </button>
+              </div>
+              <div class="ag-model-row">
+                <select id="ag-model-select" class="ui-select full-width" aria-label="Model">
+                  <option value="pro" selected>Pro (Neon)</option>
+                  <option value="flash">Hydrogen</option>
+                  <option value="flash_lite">Flash Lite</option>
+                </select>
+              </div>
+              <div id="ag-quota-note" class="ag-quota-note">Checking Antigravity IDE...</div>
+            </div>
+
+            <div id="ag-chat-log" class="ag-chat-log" aria-live="polite">
+              <div class="ag-msg ag-msg-sys">
+                <div class="ag-msg-role">Antigravity</div>
+                <div class="ag-msg-text">
+                  Describe a new reel topic or scene edit below and click Generate.
+                </div>
+              </div>
+            </div>
+
+            <div class="ag-compose">
+              <textarea
+                id="ag-topic-input"
+                class="ui-textarea"
+                rows="3"
+                placeholder="Topic (e.g. 'How lightning forms') or scene edit..."
+              ></textarea>
+              <button id="ag-start-btn" class="ui-btn ui-btn-cta-green full-width" type="button">
+                Generate
+              </button>
+            </div>
+          </section>
+
+          <!-- Tab 4: Code (.pdpv Source Editor) -->
+          <section id="code-modal" class="tab-panel tab-panel-fill" data-panel="code" role="tabpanel" hidden>
+            <div class="code-toolbar">
+              <span id="code-modal-title" class="code-filename">classic-350-vs-cb350.pdpv</span>
+              <div class="code-actions">
+                <button id="code-copy-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button">Copy</button>
+                <button id="code-dl-json-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button">.pdpv</button>
+                <button id="code-dl-js-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button">.js</button>
+              </div>
+            </div>
+            <textarea id="code-editor" class="code-editor" spellcheck="false"></textarea>
+            <div id="code-error" class="code-error" hidden></div>
+            <div class="code-footer">
+              <button id="code-apply-btn" class="ui-btn ui-btn-cta-green full-width" type="button">
+                Apply &amp; Save
+              </button>
+            </div>
+          </section>
         </div>
       </aside>
     </main>
-
-    <!-- Reel .pdpv Source Modal -->
-    <div id="code-modal" class="code-modal" hidden>
-      <div class="setting-card code-modal-card" role="dialog" aria-modal="true" aria-labelledby="code-modal-title">
-        <div class="card-header">
-          <span id="code-modal-title" class="card-title">PDPV FILE · classic-350-vs-cb350.pdpv</span>
-          <div class="ag-header-actions">
-            <button id="code-copy-btn" class="ctrl-btn mini-btn" type="button">COPY</button>
-            <button id="code-dl-json-btn" class="ctrl-btn mini-btn" type="button">SAVE .PDPV</button>
-            <button id="code-dl-js-btn" class="ctrl-btn mini-btn" type="button">SAVE .JS</button>
-            <button id="code-close-btn" class="ctrl-btn mini-btn" type="button">×</button>
-          </div>
-        </div>
-        <textarea id="code-editor" class="code-editor" spellcheck="false"></textarea>
-        <div id="code-error" class="code-error" hidden></div>
-        <div class="code-modal-footer">
-          <button id="code-apply-btn" class="ctrl-btn ctrl-primary" type="button">
-            APPLY &amp; SAVE TO PROJECT
-          </button>
-          <button id="code-cancel-btn" class="ctrl-btn" type="button">CLOSE</button>
-        </div>
-      </div>
-    </div>
 
     <script type="module" src="./src/main.js"></script>
   </body>
