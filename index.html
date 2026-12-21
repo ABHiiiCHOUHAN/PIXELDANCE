@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" href="./assets/pixeldance-logo.png" />
-    <title>PIXELDANCE Studio</title>
+    <title>PIXELDANCE — Multi-Style Video Generator</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Press+Start+2P&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:wght@600;700&family=Press+Start+2P&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./src/ui/styles.css" />
@@ -28,6 +28,7 @@
         <div class="brand-lockup">
           <img src="./assets/pixeldance-logo.png" alt="PIXELDANCE" class="brand-logo" />
           <span class="brand-name">PIXELDANCE</span>
+          <span class="brand-tag">Multi-Style</span>
         </div>
 
         <div class="topbar-divider" aria-hidden="true"></div>
@@ -266,17 +267,54 @@
             <div class="panel-section">
               <div class="section-head">
                 <span class="section-title">Look</span>
-                <span
-                  id="pixel-style-info"
-                  class="info-tip"
-                  title="Style blueprint used when generating new scenes"
-                >
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                  <span id="pixel-style-badge" class="sr-only">PIXEL_EXPLAINER.MD</span>
-                </span>
+                <div class="section-actions">
+                  <button id="edit-style-code-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button" title="Edit this style's blueprint code">
+                    Edit Code
+                  </button>
+                  <button id="new-style-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button" title="Create a new custom style">
+                    + Style
+                  </button>
+                  <span
+                    id="pixel-style-info"
+                    class="info-tip"
+                    title="Style blueprint used when generating new scenes"
+                  >
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                    <span id="pixel-style-badge" class="sr-only">3D_CARTOON.MD</span>
+                  </span>
+                </div>
               </div>
               <select id="pixel-style-select" class="ui-select full-width" aria-label="Look"></select>
+              <div id="new-style-form" class="inline-popover" hidden>
+                <input
+                  id="new-style-name"
+                  class="ui-input full-width"
+                  type="text"
+                  maxlength="48"
+                  placeholder="Style name (e.g. Noir Anime)"
+                />
+                <div class="inline-actions">
+                  <button id="create-style-confirm" class="ui-btn ui-btn-cta-green ui-btn-xs" type="button">Create</button>
+                  <button id="create-style-cancel" class="ui-btn ui-btn-ghost ui-btn-xs" type="button">Cancel</button>
+                </div>
+              </div>
               <div id="pixel-style-desc" class="sr-only"></div>
+            </div>
+
+            <div class="panel-section">
+              <div class="section-head">
+                <span class="section-title">Style Font</span>
+                <span class="section-meta">Per-style</span>
+              </div>
+              <select id="style-font-select" class="ui-select full-width" aria-label="Style Font"></select>
+              <input
+                id="style-custom-font-input"
+                class="ui-input full-width"
+                type="text"
+                maxlength="100"
+                placeholder="Custom CSS font-family (e.g. 'Georgia', serif)"
+                hidden
+              />
             </div>
 
             <div class="panel-section">
@@ -420,8 +458,12 @@
             </div>
           </section>
 
-          <!-- Tab 4: Code (.pdpv Source Editor) -->
+          <!-- Tab 4: Code (.pdpv Source or Style Blueprint .md Editor) -->
           <section id="code-modal" class="tab-panel tab-panel-fill" data-panel="code" role="tabpanel" hidden>
+            <div class="segmented code-mode-switch" role="radiogroup" aria-label="Code Editor Mode">
+              <button id="code-mode-project" class="seg-btn is-active" type="button">Project (.pdpv)</button>
+              <button id="code-mode-style" class="seg-btn" type="button">Style Code (.md)</button>
+            </div>
             <div class="code-toolbar">
               <span id="code-modal-title" class="code-filename">classic-350-vs-cb350.pdpv</span>
               <div class="code-actions">

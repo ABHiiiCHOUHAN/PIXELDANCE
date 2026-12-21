@@ -22,8 +22,11 @@ import { getBeatAtTime as getTitanicBeat } from "./scenes/titanic1912/hudOverlay
 import {
   DEFAULT_PIXEL_STYLE_ID,
   PIXEL_STYLES,
+  STYLE_FONT_PRESETS,
+  getAllStyles,
   getPixelStyleById,
   isValidPixelStyleId,
+  upsertStyleDef,
 } from "./styles/pixelStyles.js";
 
 // ============================================================================
@@ -328,7 +331,37 @@ const durationBadgeEl = document.getElementById("duration-badge");
 const pixelStyleSelectEl = document.getElementById("pixel-style-select");
 const pixelStyleBadgeEl = document.getElementById("pixel-style-badge");
 const pixelStyleDescEl = document.getElementById("pixel-style-desc");
+const editStyleCodeBtn = document.getElementById("edit-style-code-btn");
+const newStyleBtn = document.getElementById("new-style-btn");
+const newStyleForm = document.getElementById("new-style-form");
+const newStyleNameInput = document.getElementById("new-style-name");
+const createStyleConfirmBtn = document.getElementById("create-style-confirm");
+const createStyleCancelBtn = document.getElementById("create-style-cancel");
+const styleFontSelectEl = document.getElementById("style-font-select");
+const styleCustomFontInputEl = document.getElementById("style-custom-font-input");
+
 const LS_PIXEL_STYLE_KEY = "pixeldance_pixel_style_v1";
+const LS_STYLE_FONTS_KEY = "pixeldance_style_fonts_v1";
+const LS_STYLE_CODES_KEY = "pixeldance_style_codes_v1";
+
+const styleFontsMap = (() => {
+  try {
+    const raw = localStorage.getItem(LS_STYLE_FONTS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+})();
+
+const styleCodesMap = (() => {
+  try {
+    const raw = localStorage.getItem(LS_STYLE_CODES_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+})();
+
 let selectedPixelStyle = (() => {
   try {
     const saved = localStorage.getItem(LS_PIXEL_STYLE_KEY);
@@ -339,6 +372,63 @@ let selectedPixelStyle = (() => {
 })();
 let selectedRenderRes = "1080p";
 let scheduleAutosave = () => {};
+
+function getActiveStyleFont(styleId = selectedPixelStyle) {
+  const override = styleFontsMap[styleId];
+  if (override && typeof override === "string" && override.trim()) return override.trim();
+  const def = getPixelStyleById(styleId);
+  return def.font || '"Inter", -apple-system, sans-serif';
+}
+
+function applyStageFont(fontFamily) {
+  const hudLayerEl = document.getElementById("hud-layer");
+  if (hudLayerEl && fontFamily) {
+    hudLayerEl.style.setProperty("--stage-hud-font", fontFamily);
+  }
+}
+
+function populateStyleSelect() {
+  if (!pixelStyleSelectEl) return;
+  pixelStyleSelectEl.replaceChildren();
+  for (const styleDef of getAllStyles()) {
+    const opt = document.createElement("option");
+    opt.value = styleDef.id;
+    opt.textContent = styleDef.label;
+    pixelStyleSelectEl.appendChild(opt);
+  }
+}
+
+function populateFontSelect() {
+  if (!styleFontSelectEl) return;
+  styleFontSelectEl.replaceChildren();
+  for (const f of STYLE_FONT_PRESETS) {
+    const opt = document.createElement("option");
+    opt.value = f.css;
+    opt.textContent = f.label;
+    styleFontSelectEl.appendChild(opt);
+  }
+  const customOpt = document.createElement("option");
+  customOpt.value = "__custom__";
+  customOpt.textContent = "Custom font-family...";
+  styleFontSelectEl.appendChild(customOpt);
+}
+
+function syncStyleFontUI() {
+  const activeFont = getActiveStyleFont(selectedPixelStyle);
+  applyStageFont(activeFont);
+  if (!styleFontSelectEl) return;
+  const matched = STYLE_FONT_PRESETS.find((f) => f.css === activeFont);
+  if (matched) {
+    styleFontSelectEl.value = matched.css;
+    if (styleCustomFontInputEl) styleCustomFontInputEl.hidden = true;
+  } else {
+    styleFontSelectEl.value = "__custom__";
+    if (styleCustomFontInputEl) {
+      styleCustomFontInputEl.hidden = false;
+      styleCustomFontInputEl.value = activeFont;
+    }
+  }
+}
 
 function syncPixelStyleUI() {
   const styleDef = getPixelStyleById(selectedPixelStyle);
@@ -353,8 +443,9 @@ function syncPixelStyleUI() {
   }
   const pixelStyleInfoEl = document.getElementById("pixel-style-info");
   if (pixelStyleInfoEl) {
-    pixelStyleInfoEl.setAttribute("title", `${styleDef.badge}: ${styleDef.description}`);
+    pixelStyleInfoEl.setAttribute("title", `${styleDef.blueprint}: ${styleDef.description}`);
   }
+  syncStyleFontUI();
 }
 
 function setPixelStyle(styleId, { persist = true } = {}) {
@@ -370,19 +461,144 @@ function setPixelStyle(styleId, { persist = true } = {}) {
   }
 }
 
-if (pixelStyleSelectEl) {
-  for (const styleDef of PIXEL_STYLES) {
-    const opt = document.createElement("option");
-    opt.value = styleDef.id;
-    opt.textContent = styleDef.label;
-    pixelStyleSelectEl.appendChild(opt);
+async function saveActiveStyleFont(fontCss) {
+  const trimmed = String(fontCss || "").trim();
+  if (!trimmed) return;
+  styleFontsMap[selectedPixelStyle] = trimmed;
+  upsertStyleDef({ id: selectedPixelStyle, font: trimmed });
+  try {
+    localStorage.setItem(LS_STYLE_FONTS_KEY, JSON.stringify(styleFontsMap));
+  } catch {
+    // Ignore storage errors
   }
-  syncPixelStyleUI();
+  applyStageFont(trimmed);
+  try {
+    await fetch("/api/styles/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-PixelDance-Client": "1" },
+      body: JSON.stringify({ id: selectedPixelStyle, font: trimmed }),
+    });
+  } catch {
+    // Static fallback uses localStorage
+  }
+}
+
+populateStyleSelect();
+populateFontSelect();
+syncPixelStyleUI();
+
+if (pixelStyleSelectEl) {
   pixelStyleSelectEl.addEventListener("change", (e) => {
     if (isRenderingVideo) return;
     setPixelStyle(e.target.value, { persist: true });
+    if (typeof codeEditorMode !== "undefined" && codeEditorMode === "style" && typeof openStyleCodeInEditor === "function") {
+      openStyleCodeInEditor(selectedPixelStyle);
+    }
   });
 }
+
+if (styleFontSelectEl) {
+  styleFontSelectEl.addEventListener("change", (e) => {
+    const val = e.target.value;
+    if (val === "__custom__") {
+      if (styleCustomFontInputEl) {
+        styleCustomFontInputEl.hidden = false;
+        styleCustomFontInputEl.value = getActiveStyleFont(selectedPixelStyle);
+        styleCustomFontInputEl.focus();
+      }
+      return;
+    }
+    if (styleCustomFontInputEl) styleCustomFontInputEl.hidden = true;
+    saveActiveStyleFont(val);
+  });
+}
+
+if (styleCustomFontInputEl) {
+  styleCustomFontInputEl.addEventListener("change", () => {
+    saveActiveStyleFont(styleCustomFontInputEl.value);
+  });
+}
+
+if (newStyleBtn && newStyleForm) {
+  newStyleBtn.addEventListener("click", () => {
+    newStyleForm.hidden = !newStyleForm.hidden;
+    if (!newStyleForm.hidden && newStyleNameInput) {
+      newStyleNameInput.value = "";
+      newStyleNameInput.focus();
+    }
+  });
+}
+if (createStyleCancelBtn && newStyleForm) {
+  createStyleCancelBtn.addEventListener("click", () => {
+    newStyleForm.hidden = true;
+  });
+}
+if (createStyleConfirmBtn && newStyleNameInput) {
+  createStyleConfirmBtn.addEventListener("click", async () => {
+    const label = newStyleNameInput.value.trim();
+    if (!label) {
+      newStyleNameInput.focus();
+      return;
+    }
+    const id = slugifyProjectName(label);
+    const blueprint = `docs/styles/${id}_style.md`;
+    const starterCode = `# ${label} Style Blueprint\n\n- Aspect: 9:16 (1080x1920)\n- FPS: 60\n- Safe Zone: 996x1400\n- Visual Direction:\n  Describe camera, lighting, shaders, and motion here.\n`;
+    upsertStyleDef({
+      id,
+      label,
+      badge: `${id.toUpperCase()}.MD`,
+      blueprint,
+      font: getActiveStyleFont(selectedPixelStyle),
+      code: starterCode,
+    });
+    styleCodesMap[id] = starterCode;
+    try {
+      localStorage.setItem(LS_STYLE_CODES_KEY, JSON.stringify(styleCodesMap));
+    } catch {
+      // Ignore
+    }
+    try {
+      await fetch("/api/styles/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-PixelDance-Client": "1" },
+        body: JSON.stringify({ id, label, font: getActiveStyleFont(selectedPixelStyle), code: starterCode }),
+      });
+    } catch {
+      // Static fallback
+    }
+    newStyleForm.hidden = true;
+    populateStyleSelect();
+    setPixelStyle(id, { persist: true });
+    if (typeof openStyleCodeInEditor === "function") {
+      openStyleCodeInEditor(id);
+    }
+  });
+}
+
+(async () => {
+  try {
+    const resp = await fetch("/api/styles/list");
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (data?.ok && data.styles) {
+      for (const [sid, s] of Object.entries(data.styles)) {
+        upsertStyleDef({
+          id: sid,
+          label: s.label,
+          blueprint: s.blueprint,
+          font: s.font || undefined,
+          code: s.code,
+        });
+        if (s.font) styleFontsMap[sid] = s.font;
+        if (typeof s.code === "string") styleCodesMap[sid] = s.code;
+      }
+      populateStyleSelect();
+      syncPixelStyleUI();
+    }
+  } catch {
+    // Offline/static mode uses built-in styles + localStorage
+  }
+})();
 for (const rb of resBtns) {
   rb.addEventListener("click", () => {
     if (isRenderingVideo) return;
@@ -3322,9 +3538,7 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   ctx.scale(exportW / STAGE_W, exportH / STAGE_H);
   try {
   ctx.textBaseline = "middle";
-  const fontFamily = isVolcanoCartoon
-    ? '"Fredoka", "Nunito", ui-rounded, sans-serif'
-    : '"Press Start 2P", "Courier New", monospace';
+  const fontFamily = getActiveStyleFont(selectedPixelStyle);
 
   let activeTextAlpha = 1;
   let activeBoxAlpha = 1;
@@ -4414,6 +4628,7 @@ async function startAntigravityJob() {
         topic,
         mode: "new_topic",
         style: selectedPixelStyle,
+        font: getActiveStyleFont(selectedPixelStyle),
         model: agModelSelect.value,
         redirectApp: true,
       }),
@@ -4826,7 +5041,67 @@ function downloadProjectFile(ext = "pdpv") {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+const codeModeProjectBtn = document.getElementById("code-mode-project");
+const codeModeStyleBtn = document.getElementById("code-mode-style");
+let codeEditorMode = "project";
+
+function syncCodeModeUI() {
+  if (codeModeProjectBtn) codeModeProjectBtn.classList.toggle("is-active", codeEditorMode === "project");
+  if (codeModeStyleBtn) codeModeStyleBtn.classList.toggle("is-active", codeEditorMode === "style");
+  if (codeDlJsonBtn) codeDlJsonBtn.hidden = codeEditorMode !== "project";
+  if (codeDlJsBtn) codeDlJsBtn.hidden = codeEditorMode !== "project";
+  if (codeApplyBtn) {
+    codeApplyBtn.textContent = codeEditorMode === "style" ? "Save Style Code" : "Apply & Save";
+  }
+}
+
+async function openStyleCodeInEditor(styleId = selectedPixelStyle) {
+  codeEditorMode = "style";
+  syncCodeModeUI();
+  const styleDef = getPixelStyleById(styleId);
+  if (codeModalTitleEl) codeModalTitleEl.textContent = styleDef.blueprint;
+  if (codeErrorEl) codeErrorEl.hidden = true;
+
+  let codeText = styleCodesMap[styleId] ?? styleDef.code ?? "";
+  if (!codeText && styleDef.blueprint) {
+    try {
+      const resp = await fetch(`/${styleDef.blueprint}`);
+      if (resp.ok) codeText = await resp.text();
+    } catch {
+      // Fallback to cached text
+    }
+  }
+  if (codeEditorEl) codeEditorEl.value = codeText;
+  if (inspectorPanels.length > 0) {
+    for (const btn of inspectorTabs) {
+      const isCode = btn.dataset.tab === "code";
+      btn.classList.toggle("is-active", isCode);
+      btn.setAttribute("aria-selected", String(isCode));
+    }
+    for (const panel of inspectorPanels) {
+      const isCode = panel.dataset.panel === "code";
+      panel.classList.toggle("is-active", isCode);
+      panel.hidden = !isCode;
+    }
+  }
+}
+
+if (editStyleCodeBtn) {
+  editStyleCodeBtn.addEventListener("click", () => openStyleCodeInEditor(selectedPixelStyle));
+}
+if (codeModeProjectBtn) {
+  codeModeProjectBtn.addEventListener("click", () => {
+    codeEditorMode = "project";
+    openCodeModal();
+  });
+}
+if (codeModeStyleBtn) {
+  codeModeStyleBtn.addEventListener("click", () => openStyleCodeInEditor(selectedPixelStyle));
+}
+
 function openCodeModal() {
+  codeEditorMode = "project";
+  syncCodeModeUI();
   const proj = serializeActiveProject();
   if (codeModalTitleEl) codeModalTitleEl.textContent = `${proj.id}.pdpv`;
   if (codeEditorEl) codeEditorEl.value = JSON.stringify(proj, null, 2);
@@ -4938,6 +5213,40 @@ codeCopyBtn.addEventListener("click", async () => {
 });
 
 codeApplyBtn.addEventListener("click", async () => {
+  if (codeEditorMode === "style") {
+    const codeText = codeEditorEl.value;
+    const styleDef = getPixelStyleById(selectedPixelStyle);
+    styleCodesMap[selectedPixelStyle] = codeText;
+    upsertStyleDef({ id: selectedPixelStyle, code: codeText });
+    try {
+      localStorage.setItem(LS_STYLE_CODES_KEY, JSON.stringify(styleCodesMap));
+    } catch {
+      // Ignore storage errors
+    }
+    try {
+      const resp = await fetch("/api/styles/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-PixelDance-Client": "1" },
+        body: JSON.stringify({
+          id: selectedPixelStyle,
+          label: styleDef.label,
+          font: getActiveStyleFont(selectedPixelStyle),
+          code: codeText,
+        }),
+      });
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${resp.status}`);
+      }
+      codeErrorEl.hidden = true;
+      if (autosaveBadgeEl) autosaveBadgeEl.textContent = "Style Saved";
+    } catch (err) {
+      codeErrorEl.textContent = `Style Save Error: ${err.message}`;
+      codeErrorEl.hidden = false;
+    }
+    return;
+  }
+
   try {
     const parsed = JSON.parse(codeEditorEl.value);
     codeErrorEl.hidden = true;

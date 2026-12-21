@@ -3,7 +3,7 @@
   "id": "laika-space-dog",
   "name": "Laika: The Stray Who Touched the Stars (30s)",
   "bpm": 120,
-  "duration": 30,
+  "duration": 45,
   "topicBanner": "LAIKA \u00b7 1957",
   "scene": {
     "id": "laika-space-dog",
@@ -17,41 +17,41 @@
     "timelineSegments": [
       {
         "start": 0,
-        "end": 4.5,
+        "end": 6.75,
         "rig": "moscow",
         "mode": "MOSCOW 1957"
       },
       {
-        "start": 4.5,
-        "end": 10.5,
+        "start": 6.75,
+        "end": 15.75,
         "rig": "launch",
         "mode": "LAUNCH!"
       },
       {
-        "start": 10.5,
-        "end": 18.5,
+        "start": 15.75,
+        "end": 27.75,
         "rig": "cabin",
         "mode": "SPUTNIK 2"
       },
       {
-        "start": 18.5,
-        "end": 23.5,
+        "start": 27.75,
+        "end": 35.25,
         "rig": "vast-space",
         "mode": "THE STARS"
       },
       {
-        "start": 23.5,
-        "end": 30,
+        "start": 35.25,
+        "end": 45,
         "rig": "memorial",
         "mode": "MEMORIAL"
       }
     ]
   },
-  "updatedAt": "2026-12-21T15:50:13.926356+00:00",
+  "updatedAt": "2026-12-21T18:35:36.477211+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "2k",
-    "pixelStyle": "3d-cartoon",
+    "pixelStyle": "hd-variable-pixel",
     "safeZoneVisible": false,
     "layerVisibility": {
       "banner": true,
@@ -65,7 +65,7 @@
     },
     "textTransforms": {
       "banner": {
-        "scale": 1.5,
+        "scale": 1.6,
         "x": 0,
         "y": 5,
         "textOpacity": 1,
@@ -126,39 +126,39 @@
     "voiceoverCues": [
       {
         "start": 0,
-        "end": 4.5,
+        "end": 6.75,
         "lines": [
           "In 1957, a stray dog wandered Moscow\u2014",
           "about to leave Earth forever."
         ]
       },
       {
-        "start": 4.5,
-        "end": 10.5,
+        "start": 6.75,
+        "end": 15.75,
         "lines": [
           "Chosen for her calm spirit, Laika",
           "boarded Sputnik 2 into orbit."
         ]
       },
       {
-        "start": 10.5,
-        "end": 18.5,
+        "start": 15.75,
+        "end": 27.75,
         "lines": [
           "Inside her tiny padded capsule,",
           "her heartbeat echoed back to Earth."
         ]
       },
       {
-        "start": 18.5,
-        "end": 23.5,
+        "start": 27.75,
+        "end": 35.25,
         "lines": [
           "She drifted into the endless dark\u2014",
           "until she became part of the stars."
         ]
       },
       {
-        "start": 23.5,
-        "end": 30,
+        "start": 35.25,
+        "end": 45,
         "lines": [
           "Years later, Moscow built her a monument\u2014",
           "so she would never be forgotten."
@@ -168,7 +168,7 @@
     "popCues": [
       {
         "start": 0,
-        "end": 4.5,
+        "end": 6.75,
         "chips": [
           {
             "text": "MOSCOW \u00b7 NOV 1957",
@@ -181,8 +181,8 @@
         ]
       },
       {
-        "start": 4.5,
-        "end": 10.5,
+        "start": 6.75,
+        "end": 15.75,
         "chips": [
           {
             "text": "BAIKONUR \u00b7 SITE 1",
@@ -195,8 +195,8 @@
         ]
       },
       {
-        "start": 10.5,
-        "end": 18.5,
+        "start": 15.75,
+        "end": 27.75,
         "chips": [
           {
             "text": "CCCP \u00b7 SPUTNIK 2",
@@ -209,8 +209,8 @@
         ]
       },
       {
-        "start": 18.5,
-        "end": 23.5,
+        "start": 27.75,
+        "end": 35.25,
         "chips": [
           {
             "text": "ENDLESS SPACE",
@@ -223,8 +223,8 @@
         ]
       },
       {
-        "start": 23.5,
-        "end": 30,
+        "start": 35.25,
+        "end": 45,
         "chips": [
           {
             "text": "\u041b\u0410\u0419\u041a\u0410 \u00b7 3\u00b7XI\u00b71957",

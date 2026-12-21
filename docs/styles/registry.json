@@ -1,0 +1,7 @@
+{
+  "3d-cartoon": {
+    "label": "3d-cartoon",
+    "blueprint": "docs/styles/3d_cartoon_style.md",
+    "font": "\"Inter\", -apple-system, sans-serif"
+  }
+}

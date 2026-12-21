@@ -112,6 +112,16 @@ body {
   color: var(--text-primary);
 }
 
+.brand-tag {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(0, 168, 255, 0.35);
+  border-radius: var(--radius);
+  padding: 1px 6px;
+}
+
 .topbar-divider {
   width: 1px;
   height: 20px;
@@ -421,7 +431,7 @@ body {
   inset: 0;
   pointer-events: none;
   z-index: 5;
-  font-family: var(--font-pixel);
+  font-family: var(--stage-hud-font, var(--font-pixel));
   text-transform: uppercase;
 }
 
@@ -603,6 +613,38 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.section-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inline-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.inline-popover[hidden] {
+  display: none;
+}
+
+.inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.code-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
 }
 
 .section-title {
@@ -1371,7 +1413,7 @@ body.cartoon-ui .hud-layer .vo-caption,
 body.cartoon-ui .hud-layer .speed-pill,
 body.cartoon-ui .hud-layer .callout-box,
 body.cartoon-ui .hud-layer .sleep-badge {
-  font-family: "Fredoka", "Nunito", ui-rounded, sans-serif;
+  font-family: var(--stage-hud-font, "Fredoka", "Nunito", ui-rounded, sans-serif);
   letter-spacing: 0.02em;
   border-radius: 14px;
 }

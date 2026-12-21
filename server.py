@@ -23,6 +23,9 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).parent.resolve()
 PROJECTS_DIR = (ROOT_DIR / "projects").resolve()
 PROJECTS_DIR.mkdir(exist_ok=True)
+STYLES_DIR = (ROOT_DIR / "docs" / "styles").resolve()
+STYLES_DIR.mkdir(parents=True, exist_ok=True)
+STYLE_REGISTRY_FILE = (STYLES_DIR / "registry.json").resolve()
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 PORT = int(os.environ.get("PIXEL_REELS_PORT", "4173"))
 EXPORT_ROOT = (Path(tempfile.gettempdir()) / "pixeldance_exports").resolve()
@@ -54,8 +57,36 @@ ALLOWED_STYLES = {
     "pixel-explainer": "docs/styles/pixel_explainer_style.md",
     "hd-variable-pixel": "docs/styles/studio_variable_pixel_style.md",
     "3d-cartoon": "docs/styles/3d_cartoon_style.md",
+    "2d-explainer": "docs/styles/2d_explainer_style.md",
+    "2d-animation-infographic": "docs/styles/2d_animation_infographic_style.md",
 }
-DEFAULT_STYLE = "pixel-explainer"
+DEFAULT_STYLE = "3d-cartoon"
+
+
+def load_style_registry() -> dict:
+    """Load custom style metadata (labels, blueprints, fonts) from docs/styles/registry.json."""
+    if not STYLE_REGISTRY_FILE.is_file():
+        return {}
+    try:
+        data = json.loads(STYLE_REGISTRY_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def resolve_style_blueprint(style_id: str) -> tuple[str, Path]:
+    """Return (relative_blueprint_path, resolved_Path) for a built-in or custom style."""
+    reg = load_style_registry()
+    if style_id in reg and isinstance(reg[style_id], dict) and reg[style_id].get("blueprint"):
+        rel = str(reg[style_id]["blueprint"])
+    elif style_id in ALLOWED_STYLES:
+        rel = ALLOWED_STYLES[style_id]
+    else:
+        rel = ALLOWED_STYLES[DEFAULT_STYLE]
+    fp = (ROOT_DIR / rel).resolve()
+    if STYLES_DIR not in fp.parents and fp.parent != STYLES_DIR:
+        raise ValueError("Blueprint path outside docs/styles/")
+    return rel, fp
 CURRENT_SESSION_MODEL = "Gemini 4 Hydrogen (High)"
 
 MODEL_CATALOG = [
@@ -142,17 +173,19 @@ def serialize_conversation(conv: dict) -> dict:
     }
 
 
-def build_agent_prompt(topic: str, mode: str, style: str = DEFAULT_STYLE) -> str:
+def build_agent_prompt(topic: str, mode: str, style: str = DEFAULT_STYLE, font_family: str = "") -> str:
     """Build a structured workspace prompt anchored to the selected style blueprint .md file."""
-    style_id = style if style in ALLOWED_STYLES else DEFAULT_STYLE
-    blueprint = ALLOWED_STYLES[style_id]
+    reg = load_style_registry()
+    style_id = style if (style in ALLOWED_STYLES or style in reg) else DEFAULT_STYLE
+    blueprint, _ = resolve_style_blueprint(style_id)
+    font_note = f" Use `{font_family}` for HUD/caption typography." if font_family else ""
 
     if mode == "refine":
         return (
             f"In the workspace {ROOT_DIR}, apply this edit request to the live scene "
             f"following `{blueprint}` and preserving the 120 BPM timeline, Instagram Reels "
             f"996x1400 safe zones, individual text toggles, 720p/1080p/2K video renderer, "
-            f"and Antigravity chat bridge:\n\n"
+            f"and Antigravity chat bridge.{font_note}\n\n"
             f"USER REQUEST:\n{topic}"
         )
 
@@ -339,6 +372,26 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": str(exc)})
             return
 
+        if parsed.path == "/api/styles/list":
+            reg = load_style_registry()
+            out = {}
+            all_ids = list(ALLOWED_STYLES.keys()) + [k for k in reg.keys() if k not in ALLOWED_STYLES]
+            for sid in all_ids:
+                try:
+                    rel, fp = resolve_style_blueprint(sid)
+                    meta = reg.get(sid) if isinstance(reg.get(sid), dict) else {}
+                    out[sid] = {
+                        "id": sid,
+                        "label": meta.get("label") or sid,
+                        "blueprint": rel,
+                        "font": meta.get("font") or "",
+                        "code": fp.read_text(encoding="utf-8") if fp.is_file() else "",
+                    }
+                except Exception:
+                    continue
+            self._send_json(200, {"ok": True, "styles": out})
+            return
+
         if parsed.path == "/api/export/capabilities":
             ffmpeg_bin = find_ffmpeg()
             self._send_json(200, {"ok": True, "ffmpegAvailable": bool(ffmpeg_bin)})
@@ -439,16 +492,18 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
 
             mode = "refine" if body.get("mode") == "refine" else "new_topic"
             model = body.get("model") if body.get("model") in ALLOWED_MODELS else "pro"
+            reg = load_style_registry()
             raw_style = str(body.get("style") or DEFAULT_STYLE)
-            style = raw_style if raw_style in ALLOWED_STYLES else DEFAULT_STYLE
+            style = raw_style if (raw_style in ALLOWED_STYLES or raw_style in reg) else DEFAULT_STYLE
+            font_family = str(body.get("font") or "").strip()[:120]
             short_title = topic.splitlines()[0][:56]
-            title = (f"Edit: {short_title}" if mode == "refine" else f"Pixel Reel: {short_title}").strip()
+            title = (f"Edit: {short_title}" if mode == "refine" else f"Reel: {short_title}").strip()
 
             payload = {
                 "title": title,
                 "model": model,
-                "tags": ["pixel-reels-ui", style],
-                "prompt": [{"text": build_agent_prompt(topic, mode, style)}],
+                "tags": ["video-studio-ui", style],
+                "prompt": [{"text": build_agent_prompt(topic, mode, style, font_family)}],
             }
             if PROJECT_ID:
                 payload["projectId"] = PROJECT_ID
@@ -595,6 +650,53 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(mp4_bytes)))
             self.end_headers()
             self.wfile.write(mp4_bytes)
+            return
+
+        if parsed.path == "/api/styles/save":
+            try:
+                body = self._read_json_body(max_bytes=524288)
+            except Exception as exc:
+                self._send_json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
+                return
+            sid = str(body.get("id") or "").strip().lower()
+            if not SLUG_RE.match(sid):
+                self._send_json(400, {"ok": False, "error": "Invalid style id (a-z, 0-9, -, _)."})
+                return
+            reg = load_style_registry()
+            existing = reg.get(sid) if isinstance(reg.get(sid), dict) else {}
+            rel = existing.get("blueprint") or ALLOWED_STYLES.get(sid) or f"docs/styles/{sid}_style.md"
+            fp = (ROOT_DIR / rel).resolve()
+            if STYLES_DIR not in fp.parents and fp.parent != STYLES_DIR:
+                self._send_json(403, {"ok": False, "error": "Forbidden blueprint path."})
+                return
+            if "code" in body and body["code"] is not None:
+                code_text = str(body["code"])
+                fd, tmp_path = tempfile.mkstemp(prefix=".st-", suffix=".tmp", dir=str(STYLES_DIR))
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8") as f:
+                        f.write(code_text)
+                    os.replace(tmp_path, fp)
+                except Exception as exc:
+                    if os.path.exists(tmp_path):
+                        os.unlink(tmp_path)
+                    self._send_json(500, {"ok": False, "error": str(exc)})
+                    return
+
+            label = str(body.get("label") or existing.get("label") or sid).strip()[:64]
+            font = str(body.get("font") if "font" in body else existing.get("font") or "").strip()[:120]
+            reg[sid] = {"label": label, "blueprint": rel, "font": font}
+            fd, tmp_reg = tempfile.mkstemp(prefix=".reg-", suffix=".tmp", dir=str(STYLES_DIR))
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(json.dumps(reg, indent=2) + "\n")
+                os.replace(tmp_reg, STYLE_REGISTRY_FILE)
+            except Exception as exc:
+                if os.path.exists(tmp_reg):
+                    os.unlink(tmp_reg)
+                self._send_json(500, {"ok": False, "error": str(exc)})
+                return
+
+            self._send_json(200, {"ok": True, "id": sid, "blueprint": rel, "label": label, "font": font})
             return
 
         if parsed.path == "/api/antigravity/focus":
