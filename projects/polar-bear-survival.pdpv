@@ -52,20 +52,54 @@
       }
     ]
   },
-  "updatedAt": "2026-12-19T06:09:39.912147+00:00",
+  "updatedAt": "2026-12-21T19:35:39.567989+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "1080p",
     "safeZoneVisible": false,
     "layerVisibility": {
       "banner": true,
-      "speed": false,
-      "temp": false,
       "pop": false,
-      "sleep": false,
-      "ladder": false,
       "callout": false,
       "captions": true
+    },
+    "textTransforms": {
+      "banner": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      },
+      "pop": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      },
+      "callout": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      },
+      "captions": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      }
     }
   },
   "storyboard": {

@@ -2,6 +2,21 @@
   "3d-cartoon": {
     "label": "3d-cartoon",
     "blueprint": "docs/styles/3d_cartoon_style.md",
-    "font": "\"Inter\", -apple-system, sans-serif"
+    "font": "\"Bebas Neue\", \"Impact\", sans-serif"
+  },
+  "2d-animation-infographic": {
+    "label": "2d-animation-infographic",
+    "blueprint": "docs/styles/2d_animation_infographic_style.md",
+    "font": "\"JetBrains Mono\", ui-monospace, monospace"
+  },
+  "hd-variable-pixel": {
+    "label": "hd-variable-pixel",
+    "blueprint": "docs/styles/studio_variable_pixel_style.md",
+    "font": "\"Playfair Display\", Georgia, serif"
+  },
+  "zelva-previs": {
+    "label": "Zelva 3D Previs (Flow)",
+    "blueprint": "docs/styles/zelva_previs_style.md",
+    "font": "\"Space Grotesk\", \"Inter\", sans-serif"
   }
 }

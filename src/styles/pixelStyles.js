@@ -72,6 +72,14 @@ export const PIXEL_STYLES = [
     font: '"Bebas Neue", "Impact", sans-serif',
     description: "Data-driven animated charts, callouts, and editorial infographics.",
   },
+  {
+    id: "zelva-previs",
+    label: "Zelva 3D Previs (Flow)",
+    badge: "ZELVA_PREVIS.MD",
+    blueprint: "docs/styles/zelva_previs_style.md",
+    font: '"Space Grotesk", "Inter", sans-serif',
+    description: "3D camera previs, locked BG proxies, dual-pass HUD/clean plates & FFmpeg handoff.",
+  },
 ];
 
 const STYLE_MAP = new Map(PIXEL_STYLES.map((s) => [s.id, { ...s }]));

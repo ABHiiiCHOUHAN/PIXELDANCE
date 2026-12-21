@@ -59,6 +59,7 @@ ALLOWED_STYLES = {
     "3d-cartoon": "docs/styles/3d_cartoon_style.md",
     "2d-explainer": "docs/styles/2d_explainer_style.md",
     "2d-animation-infographic": "docs/styles/2d_animation_infographic_style.md",
+    "zelva-previs": "docs/styles/zelva_previs_style.md",
 }
 DEFAULT_STYLE = "3d-cartoon"
 

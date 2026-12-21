@@ -61,78 +61,54 @@
       }
     ]
   },
-  "updatedAt": "2026-12-19T19:22:26.186119+00:00",
+  "updatedAt": "2026-12-21T19:41:48.849714+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "2k",
-    "pixelStyle": "3d-cartoon",
+    "pixelStyle": "hd-variable-pixel",
     "safeZoneVisible": false,
     "layerVisibility": {
       "banner": true,
-      "speed": false,
-      "temp": false,
       "pop": true,
-      "sleep": false,
-      "ladder": false,
       "callout": false,
       "captions": true
     },
     "textTransforms": {
       "banner": {
-        "scale": 1,
+        "scale": 1.45,
         "x": 0,
-        "y": 0,
+        "y": 17.2,
         "textOpacity": 1,
-        "boxOpacity": 0
-      },
-      "speed": {
-        "scale": 1.05,
-        "x": 0,
-        "y": 0,
-        "textOpacity": 1,
-        "boxOpacity": 1
-      },
-      "temp": {
-        "scale": 1,
-        "x": 0,
-        "y": 0,
-        "textOpacity": 1,
-        "boxOpacity": 1
+        "boxOpacity": 0,
+        "textColor": "",
+        "boxColor": ""
       },
       "pop": {
-        "scale": 1.65,
+        "scale": 2,
         "x": 0,
-        "y": -4,
+        "y": 11.4,
         "textOpacity": 1,
-        "boxOpacity": 1
-      },
-      "sleep": {
-        "scale": 1,
-        "x": 0,
-        "y": 0,
-        "textOpacity": 1,
-        "boxOpacity": 1
-      },
-      "ladder": {
-        "scale": 1,
-        "x": 0,
-        "y": 0,
-        "textOpacity": 1,
-        "boxOpacity": 1
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
       },
       "callout": {
         "scale": 1,
         "x": 0,
         "y": 0,
         "textOpacity": 1,
-        "boxOpacity": 1
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
       },
       "captions": {
-        "scale": 1.5,
-        "x": 3,
-        "y": -12,
+        "scale": 2,
+        "x": 0,
+        "y": -12.7,
         "textOpacity": 1,
-        "boxOpacity": 0.45
+        "boxOpacity": 0.55,
+        "textColor": "#e1c57f",
+        "boxColor": "#000000"
       }
     }
   },

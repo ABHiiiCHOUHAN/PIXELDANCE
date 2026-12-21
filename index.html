@@ -124,60 +124,11 @@
 
               <div id="topic-banner" class="topic-banner" data-hud-layer="banner">CLASSIC 350 VS CB350</div>
 
-              <div id="speed-pill" class="speed-pill is-real" data-hud-layer="speed">
-                <span id="speed-icon" class="speed-icon">▶</span>
-                <span id="speed-label">350CC VS.</span>
-              </div>
-
-              <div id="telemetry-pill" class="telemetry-pill scoreboard-pill" data-hud-layer="temp" aria-label="Scoreboard">
-                <div class="score-hdr">SCORE ★</div>
-                <div class="telemetry-row">
-                  <span class="tele-key score-re">RE</span>
-                  <span id="score-re-stars" class="score-stars is-re">☆☆☆☆</span>
-                </div>
-                <div class="telemetry-row">
-                  <span class="tele-key score-cb">CB</span>
-                  <span id="score-cb-stars" class="score-stars is-cb">☆☆☆☆</span>
-                </div>
-              </div>
-
-              <aside id="rpm-ladder" class="rpm-ladder" data-hud-layer="ladder" aria-label="Stage Ladder">
-                <div class="ladder-header">ROUND</div>
-                <div class="ladder-rungs">
-                  <div class="ladder-rung" data-stage="0">
-                    <span class="rung-bar"></span>
-                    <span class="rung-text">R1 POWER</span>
-                  </div>
-                  <div class="ladder-rung" data-stage="1">
-                    <span class="rung-bar"></span>
-                    <span class="rung-text">R2 WEIGHT</span>
-                  </div>
-                  <div class="ladder-rung" data-stage="2">
-                    <span class="rung-bar"></span>
-                    <span class="rung-text">R3 MILEAGE</span>
-                  </div>
-                  <div class="ladder-rung" data-stage="3">
-                    <span class="rung-bar"></span>
-                    <span class="rung-text">R4 TECH</span>
-                  </div>
-                  <div class="ladder-rung" data-stage="4">
-                    <span class="rung-bar"></span>
-                    <span class="rung-text">R5 PRICE</span>
-                  </div>
-                </div>
-                <div id="bpm-readout" class="ladder-bpm">BEAT 01</div>
-              </aside>
-
-              <div id="sleep-badge" class="sleep-badge" data-hud-layer="sleep" hidden>
-                <span id="sleep-icon" class="sleep-moon">⚡</span>
-                <span id="sleep-word" class="sleep-word">350CC BATTLE — FIGHT!</span>
-                <span id="sleep-x" class="sleep-x" hidden>FIGHT!</span>
-              </div>
-
               <div id="callout-layer" class="callout-layer" data-hud-layer="callout"></div>
               <div id="headline-pop" class="headline-pop" data-hud-layer="pop"></div>
               <div id="vo-caption" class="vo-caption" data-hud-layer="captions"></div>
-              <div id="beat-dot" class="beat-dot" title="120 BPM Beat Sync"></div>
+              <div id="snap-guide-x" class="snap-guide snap-guide-x" hidden></div>
+              <div id="snap-guide-y" class="snap-guide snap-guide-y" hidden></div>
             </div>
 
             <button id="exit-clean-btn" class="exit-clean-btn" type="button" title="Show Studio UI (H)">
@@ -340,20 +291,8 @@
                 <button class="ui-btn layer-btn toggle-chip is-active" data-layer="banner" type="button">
                   <span class="chip-dot"></span><span>Banner</span>
                 </button>
-                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="speed" type="button">
-                  <span class="chip-dot"></span><span>Status</span>
-                </button>
-                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="temp" type="button">
-                  <span class="chip-dot"></span><span>Score</span>
-                </button>
                 <button class="ui-btn layer-btn toggle-chip is-active" data-layer="pop" type="button">
                   <span class="chip-dot"></span><span>Pop Chips</span>
-                </button>
-                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="sleep" type="button">
-                  <span class="chip-dot"></span><span>Badge</span>
-                </button>
-                <button class="ui-btn layer-btn toggle-chip is-active" data-layer="ladder" type="button">
-                  <span class="chip-dot"></span><span>Ladder</span>
                 </button>
                 <button class="ui-btn layer-btn toggle-chip is-active" data-layer="callout" type="button">
                   <span class="chip-dot"></span><span>Callouts</span>
@@ -367,22 +306,23 @@
             <div class="panel-section">
               <div class="section-head">
                 <span class="section-title">Text Style</span>
-                <button id="text-reset-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button">
-                  Reset
-                </button>
+                <div class="section-actions">
+                  <button id="edit-inline-text-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button" title="Edit selected text in workspace (or double-click text)">
+                    Edit Text
+                  </button>
+                  <button id="text-reset-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button">
+                    Reset
+                  </button>
+                </div>
               </div>
-              <div id="selected-layer-pill" class="selected-layer-pill" title="Click any text or badge directly on the 9:16 preview to inspect &amp; style it">
+              <div id="selected-layer-pill" class="selected-layer-pill" title="Click to select, drag to move, double-click to edit, Delete for 0% opacity">
                 <span class="inspect-dot"></span>
                 <span id="selected-layer-name">Banner (Title)</span>
-                <span class="inspect-hint">Click preview to pick</span>
+                <span class="inspect-hint">Drag · Dbl-click · Del</span>
               </div>
               <select id="text-target-select" class="sr-only" aria-label="Selected overlay layer">
                 <option value="banner">Banner (Title)</option>
-                <option value="speed">Status Pill</option>
-                <option value="temp">Scoreboard</option>
                 <option value="pop">Pop Chips</option>
-                <option value="sleep">VS / Badge</option>
-                <option value="ladder">Stage Ladder</option>
                 <option value="callout">Callout Box</option>
                 <option value="captions">Captions</option>
               </select>
@@ -412,6 +352,19 @@
                   <input id="box-opacity-slider" class="ui-range transform-slider" type="range" min="0" max="1" step="0.05" value="1" />
                   <span id="box-opacity-val" class="slider-val">100%</span>
                 </label>
+                <div class="color-row">
+                  <label class="color-field">
+                    <span class="slider-label">Text</span>
+                    <input id="text-color-picker" class="ui-color-input" type="color" value="#ffd93d" />
+                  </label>
+                  <label class="color-field">
+                    <span class="slider-label">Box</span>
+                    <input id="box-color-picker" class="ui-color-input" type="color" value="#000000" />
+                  </label>
+                  <button id="clear-colors-btn" class="ui-btn ui-btn-ghost ui-btn-xs" type="button" title="Reset text &amp; box colors to style default">
+                    Auto
+                  </button>
+                </div>
               </div>
             </div>
           </section>

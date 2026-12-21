@@ -47,20 +47,55 @@
       }
     ]
   },
-  "updatedAt": "2026-12-19T06:10:29.327699+00:00",
+  "updatedAt": "2026-12-21T19:35:39.567989+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "2k",
+    "pixelStyle": "2d-animation-infographic",
     "safeZoneVisible": false,
     "layerVisibility": {
       "banner": true,
-      "speed": false,
-      "temp": false,
       "pop": false,
-      "sleep": false,
-      "ladder": false,
       "callout": false,
       "captions": true
+    },
+    "textTransforms": {
+      "banner": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      },
+      "pop": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      },
+      "callout": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      },
+      "captions": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      }
     }
   },
   "storyboard": {
@@ -69,40 +104,40 @@
         "start": 0,
         "end": 3.5,
         "lines": [
-          "\"A rose takes weeks to bloom,",
-          "and days to fade\u2014unless farmed right.\""
+          "A cut rose looks doomed in days\u2014",
+          "unless you know how its stem drinks."
         ]
       },
       {
         "start": 3.5,
         "end": 7.5,
         "lines": [
-          "\"Start with well-drained soil",
-          "and 6+ hours of direct sunlight.\""
+          "Tiny xylem tubes pull water upward",
+          "like microscopic straws inside the stem."
         ]
       },
       {
         "start": 7.5,
         "end": 11.5,
         "lines": [
-          "\"Water deeply at the roots\u2014never",
-          "on leaves, to prevent fungal rot.\""
+          "Air bubbles block the flow fast\u2014",
+          "starving the petals of fresh hydration."
         ]
       },
       {
         "start": 11.5,
         "end": 15.5,
         "lines": [
-          "\"Harvest early morning hydrated,",
-          "cutting stems at a 45-degree angle.\""
+          "Slice the stem at a crisp 45\u00b0 angle",
+          "to open maximum drinking surface."
         ]
       },
       {
         "start": 15.5,
         "end": 20,
         "lines": [
-          "\"Snip faded blooms above a 5-leaf node",
-          "to redirect energy into new roses.\""
+          "Clean water and a fresh angled cut",
+          "can double a rose\u2019s vase life."
         ]
       }
     ],
@@ -112,119 +147,52 @@
         "end": 3.5,
         "chips": [
           {
-            "text": "HOW ROSES GROW & FADE \ud83c\udf39",
-            "cls": ""
-          }
-        ]
-      },
-      {
-        "start": 3.5,
-        "end": 7.5,
-        "chips": [
-          {
-            "text": "TIP 1: 6+ HRS SUN",
-            "cls": ""
-          },
-          {
-            "text": "DRAINED ACIDIC SOIL",
-            "cls": "is-black"
-          }
-        ]
-      },
-      {
-        "start": 7.5,
-        "end": 11.5,
-        "chips": [
-          {
-            "text": "TIP 2: WATER ROOTS \ud83d\udca7",
-            "cls": "is-cyan"
-          },
-          {
-            "text": "NOT LEAVES",
+            "text": "SECRET LIFE OF A ROSE",
             "cls": "is-coral"
           }
         ]
       },
       {
-        "start": 11.5,
-        "end": 15.5,
+        "start": 3.5,
+        "end": 7.5,
         "chips": [
           {
-            "text": "TIP 3: CUT AT 45\u00b0 \u2702\ufe0f",
-            "cls": ""
-          },
+            "text": "XYLEM TUBES",
+            "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 7.5,
+        "end": 11.5,
+        "chips": [
           {
-            "text": "MORNING HARVEST",
+            "text": "AIR LOCKS FLOW",
             "cls": "is-black"
           }
         ]
       },
       {
+        "start": 11.5,
+        "end": 15.5,
+        "chips": [
+          {
+            "text": "45\u00b0 STEM CUT",
+            "cls": ""
+          }
+        ]
+      },
+      {
         "start": 15.5,
         "end": 20,
         "chips": [
           {
-            "text": "TIP 4: DEADHEAD \ud83d\udd04",
+            "text": "2X VASE LIFE",
             "cls": "is-cyan"
-          },
-          {
-            "text": "ABOVE 5-LEAF NODE",
-            "cls": ""
           }
         ]
       }
     ],
-    "calloutCues": [
-      {
-        "start": 0.25,
-        "end": 3.5,
-        "title": "BLOOM TO FADE",
-        "sub": "PLANT -> BUD -> BLOOM -> REGROW",
-        "boxX": 470,
-        "boxY": 1345,
-        "accent": "accent-coral",
-        "anchorKey": "roseHead"
-      },
-      {
-        "start": 3.5,
-        "end": 7.5,
-        "title": "6+ HRS DIRECT SUN",
-        "sub": "WELL-DRAINED CRUMBLY SOIL",
-        "boxX": 470,
-        "boxY": 1345,
-        "accent": "accent-amber",
-        "anchorKey": "roots"
-      },
-      {
-        "start": 7.5,
-        "end": 11.5,
-        "title": "ROOT-ZONE WATER",
-        "sub": "PREVENTS BLACK SPOT ROT",
-        "boxX": 470,
-        "boxY": 1345,
-        "accent": "accent-cyan",
-        "anchorKey": "roots"
-      },
-      {
-        "start": 11.5,
-        "end": 15.5,
-        "title": "45\u00b0 CLEAN SNIP",
-        "sub": "MAXIMIZES WATER UPTAKE",
-        "boxX": 470,
-        "boxY": 1345,
-        "accent": "accent-amber",
-        "anchorKey": "cut45"
-      },
-      {
-        "start": 15.5,
-        "end": 20,
-        "title": "5-LEAF NODE RESET",
-        "sub": "TRIGGERS NEW ROSE BUDS",
-        "boxX": 470,
-        "boxY": 1345,
-        "accent": "accent-cyan",
-        "anchorKey": "leafNode"
-      }
-    ]
+    "calloutCues": []
   }
 }

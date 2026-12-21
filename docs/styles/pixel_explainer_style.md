@@ -121,9 +121,9 @@ Keep **all** HUD badges, callout boxes, 2-line captions, and primary 3D subjects
 ### B. Typography Hierarchy & Individual Layer Controls
 
 * **Big Topic Title:** Centered inside the upper safe zone (`top: 6.6%`, below `108 px`), prominent pixel header (`clamp(11px, 1.85vh, 18px)`, high-contrast amber-on-black badge).
-* **Compact Secondary HUD:** Scale down speed pill, telemetry pill, mode ladder, pop chips, and callout boxes (`clamp(5px–11px)`) so they never compete with the 3D subject.
+* **Compact Secondary HUD:** Scale down pop chips and callout boxes (`clamp(5px–11px)`) so they never compete with the 3D subject.
 * **2-Line Voiceover Captions:** Always format captions as **two balanced lines** (`.vo-line` blocks) sitting at `bottom: 18.2%`.
-* **Individual Text Toggles & Clean Canvas Mode:** Provide per-layer visibility switches (`BANNER`, `SPEED`, `TEMP`, `POP`, `SLEEP`, `LADDER`, `CALLOUT`, `CAPTIONS`, plus `ALL OFF/ON` and `SAFE ZONE` guide) hidden automatically in `CLEAN MODE` (`H`) for screen recording.
+* **Individual Text Toggles & Clean Canvas Mode:** Provide per-layer visibility switches (`Banner`, `Pop Chips`, `Callouts`, `Captions`, plus `ALL OFF/ON` and `SAFE ZONE` guide) hidden automatically in `CLEAN MODE` (`H`) for screen recording.
 
 ### C. Centered Framing & Detailed Pixel Environment
 

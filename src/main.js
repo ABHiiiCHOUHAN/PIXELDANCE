@@ -67,24 +67,13 @@ const PALETTE = {
 // DOM References & Individual Text Layer Toggles
 // ============================================================================
 const topicBannerEl = document.getElementById("topic-banner");
-const telemetryPillEl = document.getElementById("telemetry-pill");
-const scoreReStarsEl = document.getElementById("score-re-stars");
-const scoreCbStarsEl = document.getElementById("score-cb-stars");
-const rpmLadderEl = document.getElementById("rpm-ladder");
 const canvas = document.getElementById("webgl-canvas");
 const leaderSvg = document.getElementById("leader-svg");
 const calloutLayer = document.getElementById("callout-layer");
 const headlinePopEl = document.getElementById("headline-pop");
 const voCaptionEl = document.getElementById("vo-caption");
-const sleepBadgeEl = document.getElementById("sleep-badge");
-const sleepIconEl = document.getElementById("sleep-icon");
-const sleepWordEl = document.getElementById("sleep-word");
-const sleepXEl = document.getElementById("sleep-x");
-const speedPill = document.getElementById("speed-pill");
-const speedLabel = document.getElementById("speed-label");
-const bpmReadoutEl = document.getElementById("bpm-readout");
-const beatDotEl = document.getElementById("beat-dot");
-const rungEls = Array.from(document.querySelectorAll(".ladder-rung"));
+const snapGuideXEl = document.getElementById("snap-guide-x");
+const snapGuideYEl = document.getElementById("snap-guide-y");
 const layerBtns = Array.from(document.querySelectorAll(".layer-btn"));
 const toggleAllTextBtn = document.getElementById("toggle-all-text-btn");
 const safeZoneBtn = document.getElementById("safe-zone-btn");
@@ -92,20 +81,16 @@ const safeZoneGuideEl = document.getElementById("safe-zone-guide");
 
 const layerVisibility = {
   banner: true,
-  speed: true,
-  temp: true, // 8-bit RE vs HONDA scoreboard
   pop: true,
-  sleep: true, // VS / SELECT badge
-  ladder: true,
   callout: true,
   captions: true,
 };
 
-const TEXT_TRANSFORM_KEYS = ["banner", "speed", "temp", "pop", "sleep", "ladder", "callout", "captions"];
+const TEXT_TRANSFORM_KEYS = ["banner", "pop", "callout", "captions"];
 function createDefaultTextTransforms() {
   const out = {};
   for (const k of TEXT_TRANSFORM_KEYS) {
-    out[k] = { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+    out[k] = { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1, textColor: "", boxColor: "" };
   }
   return out;
 }
@@ -113,11 +98,15 @@ const textTransforms = createDefaultTextTransforms();
 
 const textTargetSelectEl = document.getElementById("text-target-select");
 const selectedLayerNameEl = document.getElementById("selected-layer-name");
+const editInlineTextBtnEl = document.getElementById("edit-inline-text-btn");
 const textScaleSliderEl = document.getElementById("text-scale-slider");
 const textXSliderEl = document.getElementById("text-x-slider");
 const textYSliderEl = document.getElementById("text-y-slider");
 const textOpacitySliderEl = document.getElementById("text-opacity-slider");
 const boxOpacitySliderEl = document.getElementById("box-opacity-slider");
+const textColorPickerEl = document.getElementById("text-color-picker");
+const boxColorPickerEl = document.getElementById("box-color-picker");
+const clearColorsBtnEl = document.getElementById("clear-colors-btn");
 const textScaleValEl = document.getElementById("text-scale-val");
 const textXValEl = document.getElementById("text-x-val");
 const textYValEl = document.getElementById("text-y-val");
@@ -127,11 +116,7 @@ const textResetBtnEl = document.getElementById("text-reset-btn");
 
 const TEXT_TRANSFORM_ELEMENTS = {
   banner: topicBannerEl,
-  speed: speedPill,
-  temp: telemetryPillEl,
   pop: headlinePopEl,
-  sleep: sleepBadgeEl,
-  ladder: rpmLadderEl,
   callout: null, // Applied dynamically to .callout-box each frame
   captions: voCaptionEl,
 };
@@ -152,12 +137,15 @@ function clampTextTransform(raw) {
     0,
     1,
   );
+  const normColor = (c) => (typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c.trim()) ? c.trim() : "");
   return {
     scale: Number(scale.toFixed(2)),
-    x: Math.round(x),
-    y: Math.round(y),
+    x: Math.round(x * 10) / 10,
+    y: Math.round(y * 10) / 10,
     textOpacity: Number.isFinite(textOpacity) ? Number(textOpacity.toFixed(2)) : 1,
     boxOpacity: Number.isFinite(boxOpacity) ? Number(boxOpacity.toFixed(2)) : 1,
+    textColor: normColor(raw?.textColor),
+    boxColor: normColor(raw?.boxColor),
   };
 }
 
@@ -188,15 +176,25 @@ function applyTransformToElement(el, key) {
   }
   el.style.setProperty("--hud-text-alpha", String(tf.textOpacity ?? 1));
   el.style.setProperty("--hud-box-alpha", String(tf.boxOpacity ?? 1));
+  if (tf.textColor) {
+    el.style.setProperty("--hud-text-color", tf.textColor);
+    el.dataset.hasTextColor = "1";
+  } else {
+    el.style.removeProperty("--hud-text-color");
+    delete el.dataset.hasTextColor;
+  }
+  if (tf.boxColor) {
+    el.style.setProperty("--hud-box-color", tf.boxColor);
+    el.dataset.hasBoxColor = "1";
+  } else {
+    el.style.removeProperty("--hud-box-color");
+    delete el.dataset.hasBoxColor;
+  }
 }
 
 const LAYER_DISPLAY_NAMES = {
   banner: "Banner (Title)",
-  speed: "Status Pill",
-  temp: "Scoreboard",
   pop: "Pop Chips",
-  sleep: "VS / Badge",
-  ladder: "Stage Ladder",
   callout: "Callout Box",
   captions: "Captions",
 };
@@ -243,12 +241,14 @@ function applyAllTextTransforms() {
 
 function syncTextTransformControls() {
   const key = textTargetSelectEl?.value || "banner";
-  const tf = textTransforms[key] || { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+  const tf = textTransforms[key] || { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1, textColor: "", boxColor: "" };
   if (textScaleSliderEl) textScaleSliderEl.value = String(tf.scale);
   if (textXSliderEl) textXSliderEl.value = String(tf.x);
   if (textYSliderEl) textYSliderEl.value = String(tf.y);
   if (textOpacitySliderEl) textOpacitySliderEl.value = String(tf.textOpacity ?? 1);
   if (boxOpacitySliderEl) boxOpacitySliderEl.value = String(tf.boxOpacity ?? 1);
+  if (textColorPickerEl) textColorPickerEl.value = tf.textColor || "#fcfaf5";
+  if (boxColorPickerEl) boxColorPickerEl.value = tf.boxColor || "#0b1120";
   if (textScaleValEl) textScaleValEl.textContent = `${Math.round(tf.scale * 100)}%`;
   if (textXValEl) textXValEl.textContent = `${tf.x}%`;
   if (textYValEl) textYValEl.textContent = `${tf.y}%`;
@@ -262,21 +262,181 @@ if (textTargetSelectEl) {
   });
 }
 
-// Direct click-to-inspect on any overlay inside the 9:16 stage
+function resolveHudLayerTarget(target) {
+  if (!target) return { key: null, el: null };
+  const hitCallout = target.closest(".callout-box");
+  if (hitCallout) return { key: "callout", el: hitCallout };
+  const hitLayer = target.closest("[data-hud-layer]");
+  if (hitLayer && hitLayer.dataset.hudLayer) return { key: hitLayer.dataset.hudLayer, el: hitLayer };
+  return { key: null, el: null };
+}
+
+function commitInlineEdit(key, newText) {
+  const clean = (newText || "").replace(/\r/g, "").trim();
+  if (!clean) return;
+  if (key === "banner") {
+    activeTopicBanner = clean;
+    if (topicInputEl) topicInputEl.value = clean;
+  } else if (key === "captions") {
+    const cue = VOICEOVER_CUES.find((c) => currentTime >= c.start && currentTime < c.end);
+    if (cue) {
+      cue.lines = clean.split("\n").map((s) => s.trim()).filter(Boolean);
+      if (cue.lines.length === 0) cue.lines = [clean];
+    }
+  } else if (key === "pop") {
+    const cue = POP_CUES.find((c) => currentTime >= c.start && currentTime < c.end);
+    if (cue) cue.text = clean;
+  } else if (key === "callout") {
+    const cue = CALLOUT_CUES.find((c) => currentTime >= c.start && currentTime < c.end);
+    if (cue) cue.text = clean;
+  }
+  scheduleAutosave();
+}
+
+function startInlineEdit(key, el) {
+  if (!el || !key) return;
+  if (typeof isPlaying !== "undefined" && isPlaying) {
+    isPlaying = false;
+    if (playBtn) playBtn.textContent = "Play";
+  }
+  selectInspectLayer(key, { switchTab: false });
+  const prevText = el.innerText;
+  el.contentEditable = "true";
+  el.focus();
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  } catch (_) {}
+
+  const onKeyDown = (ev) => {
+    if (ev.key === "Enter" && !ev.shiftKey) {
+      ev.preventDefault();
+      el.blur();
+    } else if (ev.key === "Escape") {
+      ev.preventDefault();
+      el.innerText = prevText;
+      el.blur();
+    }
+  };
+  const onBlur = () => {
+    el.contentEditable = "false";
+    el.removeEventListener("keydown", onKeyDown);
+    el.removeEventListener("blur", onBlur);
+    commitInlineEdit(key, el.innerText);
+  };
+  el.addEventListener("keydown", onKeyDown);
+  el.addEventListener("blur", onBlur);
+}
+
+if (editInlineTextBtnEl) {
+  editInlineTextBtnEl.addEventListener("click", () => {
+    const key = inspectedLayerKey || textTargetSelectEl?.value || "banner";
+    const el = key === "callout"
+      ? document.querySelector(".callout-box")
+      : document.querySelector(`[data-hud-layer="${key}"]`);
+    if (el) startInlineEdit(key, el);
+  });
+}
+
+// Direct click-to-inspect, mouse drag-to-move with independent center snap, and double-click inline edit
 const stageFrameForInspect = document.getElementById("stage-frame");
+let suppressNextStageClick = false;
 if (stageFrameForInspect) {
+  let dragState = null;
+
+  stageFrameForInspect.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || document.body.classList.contains("clean-mode") || isRenderingVideo) return;
+    if (e.target.closest('[contenteditable="true"]')) return;
+    const { key, el } = resolveHudLayerTarget(e.target);
+    if (!key || !el) return;
+    e.preventDefault();
+    selectInspectLayer(key, { switchTab: true });
+    const tf = textTransforms[key] || { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1, textColor: "", boxColor: "" };
+    dragState = {
+      key,
+      el,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: tf.x || 0,
+      origY: tf.y || 0,
+      moved: false,
+    };
+    try { stageFrameForInspect.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  stageFrameForInspect.addEventListener("pointermove", (e) => {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    if (!dragState.moved && Math.hypot(dx, dy) < 3) return;
+    if (!dragState.moved) {
+      dragState.moved = true;
+      dragState.el.classList.add("is-dragging");
+    }
+    const rect = stageFrameForInspect.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const rawX = dragState.origX + (dx / rect.width) * 100;
+    const rawY = dragState.origY + (dy / rect.height) * 100;
+    const snapX = Math.abs(rawX) <= 2;
+    const snapY = Math.abs(rawY) <= 2;
+    const nextX = snapX ? 0 : rawX;
+    const nextY = snapY ? 0 : rawY;
+
+    if (snapGuideXEl) {
+      snapGuideXEl.hidden = !snapX;
+      snapGuideXEl.classList.toggle("active", snapX);
+    }
+    if (snapGuideYEl) {
+      snapGuideYEl.hidden = !snapY;
+      snapGuideYEl.classList.toggle("active", snapY);
+    }
+
+    const prev = textTransforms[dragState.key] || {};
+    textTransforms[dragState.key] = clampTextTransform({
+      ...prev,
+      x: nextX,
+      y: nextY,
+    });
+    syncTextTransformControls();
+    applyInspectHighlight();
+    applyAllTextTransforms();
+  });
+
+  const endDrag = (e) => {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    dragState.el.classList.remove("is-dragging");
+    if (snapGuideXEl) {
+      snapGuideXEl.hidden = true;
+      snapGuideXEl.classList.remove("active");
+    }
+    if (snapGuideYEl) {
+      snapGuideYEl.hidden = true;
+      snapGuideYEl.classList.remove("active");
+    }
+    if (dragState.moved) {
+      suppressNextStageClick = true;
+      scheduleAutosave();
+    }
+    try { stageFrameForInspect.releasePointerCapture(e.pointerId); } catch (_) {}
+    dragState = null;
+  };
+  stageFrameForInspect.addEventListener("pointerup", endDrag);
+  stageFrameForInspect.addEventListener("pointercancel", endDrag);
+
   stageFrameForInspect.addEventListener("click", (e) => {
-    if (document.body.classList.contains("clean-mode") || isRenderingVideo) return;
-    const hitCallout = e.target.closest(".callout-box");
-    if (hitCallout) {
-      e.stopPropagation();
-      selectInspectLayer("callout", { switchTab: true });
+    if (suppressNextStageClick) {
+      suppressNextStageClick = false;
       return;
     }
-    const hitLayer = e.target.closest("[data-hud-layer]");
-    if (hitLayer && hitLayer.dataset.hudLayer) {
+    if (document.body.classList.contains("clean-mode") || isRenderingVideo) return;
+    const { key } = resolveHudLayerTarget(e.target);
+    if (key) {
       e.stopPropagation();
-      selectInspectLayer(hitLayer.dataset.hudLayer, { switchTab: true });
+      selectInspectLayer(key, { switchTab: true });
       return;
     }
     // Clicking empty canvas space clears the inspect outline
@@ -284,18 +444,49 @@ if (stageFrameForInspect) {
     if (selectedLayerNameEl) selectedLayerNameEl.textContent = "None (click preview)";
     applyInspectHighlight();
   });
+
+  stageFrameForInspect.addEventListener("dblclick", (e) => {
+    if (document.body.classList.contains("clean-mode") || isRenderingVideo) return;
+    const { key, el } = resolveHudLayerTarget(e.target);
+    if (key && el) {
+      e.stopPropagation();
+      startInlineEdit(key, el);
+    }
+  });
 }
+
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Delete" && e.key !== "Backspace") return;
+  const tag = e.target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+  if (!inspectedLayerKey || document.body.classList.contains("clean-mode") || isRenderingVideo) return;
+  e.preventDefault();
+  const prev = textTransforms[inspectedLayerKey] || { scale: 1, x: 0, y: 0, textColor: "", boxColor: "" };
+  textTransforms[inspectedLayerKey] = clampTextTransform({
+    ...prev,
+    textOpacity: 0,
+    boxOpacity: 0,
+  });
+  syncTextTransformControls();
+  applyInspectHighlight();
+  applyAllTextTransforms();
+  scheduleAutosave();
+});
+
 const onTextTransformInput = () => {
   const key = textTargetSelectEl?.value || "banner";
+  const prev = textTransforms[key] || {};
   textTransforms[key] = clampTextTransform({
     scale: textScaleSliderEl?.value,
     x: textXSliderEl?.value,
     y: textYSliderEl?.value,
     textOpacity: textOpacitySliderEl?.value,
     boxOpacity: boxOpacitySliderEl?.value,
+    textColor: prev.textColor,
+    boxColor: prev.boxColor,
   });
   syncTextTransformControls();
-applyInspectHighlight();
+  applyInspectHighlight();
   applyAllTextTransforms();
   scheduleAutosave();
 };
@@ -304,12 +495,45 @@ if (textXSliderEl) textXSliderEl.addEventListener("input", onTextTransformInput)
 if (textYSliderEl) textYSliderEl.addEventListener("input", onTextTransformInput);
 if (textOpacitySliderEl) textOpacitySliderEl.addEventListener("input", onTextTransformInput);
 if (boxOpacitySliderEl) boxOpacitySliderEl.addEventListener("input", onTextTransformInput);
+
+const onTextColorChange = () => {
+  if (!textColorPickerEl) return;
+  const key = inspectedLayerKey || textTargetSelectEl?.value || "banner";
+  textTransforms[key] = clampTextTransform({ ...textTransforms[key], textColor: textColorPickerEl.value });
+  applyAllTextTransforms();
+  scheduleAutosave();
+};
+if (textColorPickerEl) {
+  textColorPickerEl.addEventListener("input", onTextColorChange);
+  textColorPickerEl.addEventListener("change", onTextColorChange);
+}
+const onBoxColorChange = () => {
+  if (!boxColorPickerEl) return;
+  const key = inspectedLayerKey || textTargetSelectEl?.value || "banner";
+  textTransforms[key] = clampTextTransform({ ...textTransforms[key], boxColor: boxColorPickerEl.value });
+  applyAllTextTransforms();
+  scheduleAutosave();
+};
+if (boxColorPickerEl) {
+  boxColorPickerEl.addEventListener("input", onBoxColorChange);
+  boxColorPickerEl.addEventListener("change", onBoxColorChange);
+}
+if (clearColorsBtnEl) {
+  clearColorsBtnEl.addEventListener("click", () => {
+    const key = inspectedLayerKey || textTargetSelectEl?.value || "banner";
+    textTransforms[key] = clampTextTransform({ ...textTransforms[key], textColor: "", boxColor: "" });
+    syncTextTransformControls();
+    applyAllTextTransforms();
+    scheduleAutosave();
+  });
+}
+
 if (textResetBtnEl) {
   textResetBtnEl.addEventListener("click", () => {
     const key = textTargetSelectEl?.value || "banner";
-    textTransforms[key] = { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+    textTransforms[key] = { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1, textColor: "", boxColor: "" };
     syncTextTransformControls();
-applyInspectHighlight();
+    applyInspectHighlight();
     applyAllTextTransforms();
     scheduleAutosave();
   });
@@ -3149,86 +3373,10 @@ function updateSceneAtTime(t, triggerAudio = false) {
     }
   }
 
-  const { reStars, cbStars } = polarHud
-    ? { reStars: polarHud.reStars, cbStars: polarHud.cbStars }
-    : getScoreboardState(clampedT);
-  renderStarString(scoreReStarsEl, reStars, 4);
-  renderStarString(scoreCbStarsEl, cbStars, 4);
-  telemetryPillEl.classList.toggle("beat-pop", beatPulse > 0.45);
-  telemetryPillEl.classList.toggle("star-earned", !polarHud && Boolean(activeStar));
-
   topicBannerEl.textContent = activeTopicBanner;
   topicBannerEl.style.display = layerVisibility.banner ? "" : "none";
-  speedPill.style.display = layerVisibility.speed ? "" : "none";
-  telemetryPillEl.style.display = layerVisibility.temp ? "" : "none";
-  rpmLadderEl.style.display = layerVisibility.ladder ? "" : "none";
   headlinePopEl.style.display = layerVisibility.pop ? "" : "none";
   voCaptionEl.style.display = layerVisibility.captions ? "" : "none";
-
-  speedLabel.textContent = modeText;
-  speedPill.className = `speed-pill ${modeClass}${beatPulse > 0.35 ? " beat-flash" : ""}`;
-  beatDotEl.classList.toggle("on", beatPulse > 0.35);
-  bpmReadoutEl.textContent = `BEAT ${String(beatNum1).padStart(2, "0")}`;
-
-  const ladderLabels = isPolarBear
-    ? ["ACTIVE", "SNOW DEN", "FUR+4\"FAT", "PAW GRIP"]
-    : isOstrichEgg
-      ? ["01 HOOK", "02 WILD", "03 DRILL", "04 24 EGGS"]
-      : isRoseLife
-        ? ["01 HOOK", "02 PLANT", "03 WATER", "04 45° CUT", "05 REGROW"]
-        : is102Minutes || is24Minutes
-          ? ["F11 · 08:46", "F175 · 09:03", "F77 · 09:37", "F93 · 10:03", "10:28 FALL"]
-          : isVolcanoCartoon
-            ? ["01 HOOK", "02 PLATES", "03 MAGMA", "04 ERUPT!", "05 COOLING"]
-            : isTitanic
-              ? ["TITANIC", "GALA", "IMPACT", "FREEZING", "12,500 FT"]
-              : isLaika
-                ? ["MOSCOW", "LAUNCH!", "SPUTNIK 2", "THE STARS", "MEMORIAL"]
-                : ["R1 POWER", "R2 WEIGHT", "R3 MILEAGE", "R4 TECH", "R5 PRICE"];
-
-  for (const el of rungEls) {
-    const st = Number(el.dataset.stage);
-    const labelText = ladderLabels[st];
-    el.style.display = labelText ? "" : "none";
-    if (labelText) {
-      const txtEl = el.querySelector(".rung-text");
-      if (txtEl && txtEl.textContent !== labelText) txtEl.textContent = labelText;
-    }
-    const active = st === activeStage;
-    el.classList.toggle("active", active);
-    el.classList.toggle("cold", active && (st === 2 || st === 3));
-    el.classList.toggle("warm", active && st === 1);
-    el.classList.toggle("beat-pop", active && beatPulse > 0.45);
-  }
-
-  // VS. FIGHT! / SELECT YOUR BIKE / SLEEP badge (layerVisibility.sleep)
-  if (polarHud) {
-    sleepBadgeEl.hidden = !(layerVisibility.sleep && polarHud.showBadge);
-    sleepBadgeEl.classList.remove("is-select", "is-fight");
-    sleepIconEl.textContent = polarHud.badgeIcon;
-    sleepWordEl.textContent = polarHud.badgeWord;
-    sleepXEl.hidden = polarHud.badgeXHidden;
-    sleepXEl.textContent = polarHud.badgeXText;
-  } else {
-    const showVsBadge = layerVisibility.sleep && isVs;
-    const showSelectBadge = layerVisibility.sleep && clampedT >= 9.0;
-    sleepBadgeEl.hidden = !(showVsBadge || showSelectBadge);
-    if (showVsBadge) {
-      sleepBadgeEl.classList.remove("is-select");
-      sleepBadgeEl.classList.toggle("is-fight", clampedT >= 0.5);
-      sleepIconEl.textContent = "⚡";
-      sleepWordEl.textContent = clampedT >= 0.5 ? "350CC BATTLE — FIGHT!" : "ARCADE VS.";
-      sleepXEl.hidden = !(clampedT >= 0.5 && clampedT < 0.72);
-      sleepXEl.textContent = "FIGHT!";
-    } else if (showSelectBadge) {
-      sleepBadgeEl.classList.remove("is-fight");
-      sleepBadgeEl.classList.add("is-select");
-      const cursorOn = Math.floor((clampedT - 9.0) * 4) % 2 === 0;
-      sleepIconEl.textContent = cursorOn ? "▶" : "▷";
-      sleepWordEl.textContent = "SELECT YOUR BIKE";
-      sleepXEl.hidden = true;
-    }
-  }
 
   const popCue = layerVisibility.pop
     ? POP_CUES.find((c) => clampedT >= c.start && clampedT < c.end)
@@ -3543,11 +3691,14 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   let activeTextAlpha = 1;
   let activeBoxAlpha = 1;
 
+  let activeTextColor = "";
+  let activeBoxColor = "";
+
   const drawBox = (x, y, w, h, fill, stroke, strokeW = 3, radius = 0) => {
     if (activeBoxAlpha <= 0.001) return;
     const prevAlpha = ctx.globalAlpha;
     ctx.globalAlpha = prevAlpha * activeBoxAlpha;
-    ctx.fillStyle = fill;
+    ctx.fillStyle = activeBoxColor || fill;
     if (radius > 0 && typeof ctx.roundRect === "function") {
       ctx.beginPath();
       ctx.roundRect(x, y, w, h, radius);
@@ -3571,21 +3722,28 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   const drawText = (text, x, y, maxWidth = undefined) => {
     if (activeTextAlpha <= 0.001) return;
     const prevAlpha = ctx.globalAlpha;
+    const prevFill = ctx.fillStyle;
     ctx.globalAlpha = prevAlpha * activeTextAlpha;
+    if (activeTextColor) ctx.fillStyle = activeTextColor;
     if (typeof maxWidth === "number" && maxWidth > 0) {
       ctx.fillText(text, x, y, maxWidth);
     } else {
       ctx.fillText(text, x, y);
     }
+    ctx.fillStyle = prevFill;
     ctx.globalAlpha = prevAlpha;
   };
 
   const withTextTransform = (key, pivotX, pivotY, fn) => {
-    const tf = textTransforms[key] || { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
+    const tf = textTransforms[key] || { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1, textColor: "", boxColor: "" };
     const prevTextAlpha = activeTextAlpha;
     const prevBoxAlpha = activeBoxAlpha;
+    const prevTextColor = activeTextColor;
+    const prevBoxColor = activeBoxColor;
     activeTextAlpha = tf.textOpacity ?? 1;
     activeBoxAlpha = tf.boxOpacity ?? 1;
+    activeTextColor = tf.textColor || "";
+    activeBoxColor = tf.boxColor || "";
     ctx.save();
     if (tf.scale !== 1 || tf.x !== 0 || tf.y !== 0) {
       let dx = (tf.x / 100) * STAGE_W;
@@ -3605,6 +3763,8 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
       ctx.restore();
       activeTextAlpha = prevTextAlpha;
       activeBoxAlpha = prevBoxAlpha;
+      activeTextColor = prevTextColor;
+      activeBoxColor = prevBoxColor;
     }
   };
 
@@ -3632,180 +3792,6 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
       ctx.font = isVolcanoCartoon ? `700 44px ${fontFamily}` : `26px ${fontFamily}`;
       ctx.textAlign = "center";
       drawText(activeTopicBanner, 510, by + bh / 2 + 2, bw - 36);
-    });
-  }
-
-  // 2. Top-Left Round/Speed Pill
-  if (layerVisibility.speed) {
-    let modeText = "▶ 350CC VS.";
-    let borderCol = "#FF4D33";
-    if (isRoseLife) {
-      if (sceneT < 3.5) { modeText = "▶ 01 HOOK"; borderCol = "#FF4D33"; }
-      else if (sceneT < 7.5) { modeText = "▶ 02 PLANT"; borderCol = "#FFB000"; }
-      else if (sceneT < 11.5) { modeText = "▶ 03 WATER"; borderCol = "#2CE8F5"; }
-      else if (sceneT < 15.5) { modeText = "▶ 04 45° CUT"; borderCol = "#FFB000"; }
-      else { modeText = "▶ 05 REGROW"; borderCol = "#2CE8F5"; }
-    } else if (isOstrichEgg) {
-      if (sceneT < 3.0) { modeText = "▶ 01 HOOK"; borderCol = "#FF4D33"; }
-      else if (sceneT < 7.0) { modeText = "▶ 02 STORY"; borderCol = "#FFB000"; }
-      else if (sceneT < 11.0) { modeText = "▶ 03 TWIST"; borderCol = "#2CE8F5"; }
-      else { modeText = "▶ 04 QUESTION"; borderCol = "#FFB000"; }
-    } else if (is24Minutes) {
-      modeText =
-        sceneT < 3.5 ? "▶ 08:45 AM" :
-        sceneT < 10.2 ? "▶ 08:46 AM" :
-        sceneT < 13.8 ? "▶ 09:03 AM" :
-        sceneT < 16.8 ? "▶ 09:05 AM" :
-        sceneT < 20.4 ? "▶ 09:37 AM" : "▶ 10:28 AM";
-      borderCol = sceneT >= 20.4 ? "#FFB000" : sceneT >= 13.8 && sceneT < 16.8 ? "#2CE8F5" : "#FF3333";
-    } else if (is102Minutes) {
-      modeText =
-        sceneT < 14.5 ? "▶ 08:46 AM" :
-        sceneT < 21.0 ? "▶ 09:03 AM" :
-        sceneT < 25.0 ? "▶ 09:37 AM" :
-        sceneT < 29.0 ? "▶ 10:03 AM" :
-        sceneT < 34.5 ? "▶ 09:59 AM" : "▶ 10:28 AM";
-      borderCol = sceneT >= 37.0 ? "#2CE8F5" : "#FF3333";
-    } else if (isPolarBear) {
-      if (sceneT >= 2.0 && sceneT < 3.25) { modeText = "▶ SNOW DEN"; borderCol = "#FF4D33"; }
-      else if (sceneT >= 4.5 && sceneT < 7.5) { modeText = "▶ MACRO 2X"; borderCol = "#FFB000"; }
-      else if (sceneT >= 7.5 && sceneT < 9.5) { modeText = "▶ PAW GRIP"; borderCol = "#2CE8F5"; }
-      else { modeText = "▶ REAL SPEED"; borderCol = "#2CE8F5"; }
-    } else {
-      if (isPower) { modeText = "▶ R1: POWER"; borderCol = "#FFB000"; }
-      else if (isWeight) { modeText = "▶ R2: WEIGHT"; borderCol = "#FF4D33"; }
-      else if (isMileage) { modeText = "▶ R3: MILEAGE"; borderCol = "#2CE8F5"; }
-      else if (isTech) { modeText = "▶ R4: TECH"; borderCol = "#2CE8F5"; }
-      else if (isPrice) { modeText = "▶ FINAL: PRICE"; borderCol = "#FFB000"; }
-    }
-    withTextTransform("speed", 70 + 128, 234 + 19, () => {
-      drawBox(70, 234, 256, 38, "#000000", borderCol, 2.5);
-      ctx.fillStyle = borderCol;
-      ctx.font = `13px ${fontFamily}`;
-      ctx.textAlign = "left";
-      drawText(modeText, 84, 254);
-    });
-  }
-
-  // 3. Top-Right 8-Bit Scoreboard (Bike Compare only)
-  if (layerVisibility.temp && !isCustomScene) {
-    const { reStars, cbStars } = getScoreboardState(sceneT);
-    const starHighlight =
-      (sceneT >= 2.5 && sceneT < 3.05) ||
-      (sceneT >= 4.25 && sceneT < 4.8) ||
-      (sceneT >= 6.0 && sceneT < 6.55) ||
-      (sceneT >= 7.75 && sceneT < 8.3) ||
-      (sceneT >= 8.75 && sceneT < 9.3);
-    withTextTransform("temp", 744 + 104, 234 + 36, () => {
-      drawBox(744, 234, 208, 72, "rgba(0,0,0,0.92)", starHighlight ? "#2CE8F5" : "#FFB000", 2.5);
-      ctx.font = `10px ${fontFamily}`;
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#FFD24C";
-      drawText("SCORE ★", 850, 249);
-      ctx.font = `12px ${fontFamily}`;
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#FFD24C";
-      drawText("RE", 760, 272);
-      ctx.fillStyle = "#2CE8F5";
-      drawText("CB", 760, 293);
-
-      const drawStars = (count, y, litColor) => {
-        for (let i = 0; i < 4; i++) {
-          ctx.fillStyle = i < count ? litColor : "#2F4563";
-          drawText(i < count ? "★" : "☆", 830 + i * 28, y);
-        }
-      };
-      drawStars(reStars, 272, "#FFD24C");
-      drawStars(cbStars, 293, "#2CE8F5");
-    });
-  }
-
-  // 4. Right-Side Mode/Round Ladder
-  if (layerVisibility.ladder) {
-    const lx = 762;
-    const ly = 470;
-    const lw = 190;
-    const stages = is102Minutes || is24Minutes
-      ? [
-          { label: "F11 · 08:46", col: "#FF3333", bg: "#240905" },
-          { label: "F175 · 09:03", col: "#FF3333", bg: "#240905" },
-          { label: "F77 · 09:37", col: "#FFB000", bg: "#1F1704" },
-          { label: "F93 · 10:03", col: "#FFB000", bg: "#1F1704" },
-          { label: "10:28 FALL", col: "#FF3333", bg: "#240905" },
-        ]
-      : isRoseLife
-      ? [
-          { label: "01 HOOK", col: "#FF4D33", bg: "#240905" },
-          { label: "02 PLANT", col: "#FFB000", bg: "#1F1704" },
-          { label: "03 WATER", col: "#2CE8F5", bg: "#061D24" },
-          { label: "04 45° CUT", col: "#FFB000", bg: "#1F1704" },
-          { label: "05 REGROW", col: "#2CE8F5", bg: "#061D24" },
-        ]
-      : isOstrichEgg
-        ? [
-            { label: "01 HOOK", col: "#FF4D33", bg: "#240905" },
-            { label: "02 WILD", col: "#FFB000", bg: "#1F1704" },
-            { label: "03 DRILL", col: "#2CE8F5", bg: "#061D24" },
-            { label: "04 24 EGGS", col: "#FFB000", bg: "#1F1704" },
-          ]
-        : isPolarBear
-          ? [
-              { label: "ACTIVE", col: "#2CE8F5", bg: "#061D24" },
-              { label: "SNOW DEN", col: "#FF4D33", bg: "#240905" },
-              { label: "FUR+4\"FAT", col: "#FFB000", bg: "#1F1704" },
-              { label: "PAW GRIP", col: "#2CE8F5", bg: "#061D24" },
-            ]
-          : [
-              { label: "R1 POWER", col: "#FFB000", bg: "#1F1704" },
-              { label: "R2 WEIGHT", col: "#FF4D33", bg: "#240905" },
-              { label: "R3 MILEAGE", col: "#2CE8F5", bg: "#061D24" },
-              { label: "R4 TECH", col: "#2CE8F5", bg: "#061D24" },
-              { label: "R5 PRICE", col: "#FFB000", bg: "#1F1704" },
-            ];
-    const boxH = 56 + stages.length * 29;
-    withTextTransform("ladder", lx + lw / 2, ly + boxH / 2, () => {
-      drawBox(lx, ly, lw, boxH, "rgba(0,0,0,0.88)", "#2B4263", 2.5);
-      ctx.fillStyle = "#8CA3BA";
-      ctx.font = `11px ${fontFamily}`;
-      ctx.textAlign = "center";
-      drawText(isCustomScene ? "STAGE" : "ROUND", lx + lw / 2, ly + 18);
-
-      let activeStage = -1;
-      if (is24Minutes) {
-        activeStage = sceneT < 3.5 ? 0 : sceneT < 6.8 ? 1 : sceneT < 13.8 ? 2 : sceneT < 20.4 ? 3 : 4;
-      } else if (is102Minutes) {
-        activeStage = sceneT < 5.0 ? 0 : sceneT < 13.0 ? 1 : sceneT < 21.0 ? 2 : sceneT < 29.0 ? 3 : 4;
-      } else if (isRoseLife) {
-        activeStage = sceneT < 3.5 ? 0 : sceneT < 7.5 ? 1 : sceneT < 11.5 ? 2 : sceneT < 15.5 ? 3 : 4;
-      } else if (isOstrichEgg) {
-        activeStage = sceneT < 3.0 ? 0 : sceneT < 7.0 ? 1 : sceneT < 11.0 ? 2 : 3;
-      } else if (isPolarBear) {
-        activeStage = sceneT >= 2.0 && sceneT < 3.25 ? 1 : sceneT >= 4.5 && sceneT < 7.5 ? 2 : sceneT >= 7.5 && sceneT < 9.5 ? 3 : 0;
-      } else {
-        activeStage = isPower ? 0 : isWeight ? 1 : isMileage ? 2 : isTech ? 3 : isPrice ? 4 : -1;
-      }
-
-      for (let i = 0; i < stages.length; i++) {
-        const ry = ly + 34 + i * 29;
-        const on = i === activeStage;
-        const st = stages[i];
-        drawBox(lx + 8, ry, lw - 16, 24, on ? st.bg : "#080D16", on ? st.col : "#1E2E47", 1.5);
-        if (activeBoxAlpha > 0.001) {
-          const prevA = ctx.globalAlpha;
-          ctx.globalAlpha = prevA * activeBoxAlpha;
-          ctx.fillStyle = on ? st.col : "#1C2A40";
-          ctx.fillRect(lx + 14, ry + 7, 10, 10);
-          ctx.globalAlpha = prevA;
-        }
-        ctx.fillStyle = on ? st.col : "#5C7A99";
-        ctx.font = `10px ${fontFamily}`;
-        ctx.textAlign = "left";
-        drawText(st.label, lx + 30, ry + 13);
-      }
-      ctx.fillStyle = "#FFB000";
-      ctx.font = `11px ${fontFamily}`;
-      ctx.textAlign = "center";
-      drawText(`BEAT ${String(beatNum1).padStart(2, "0")}`, lx + lw / 2, ly + boxH - 14);
     });
   }
 
@@ -3868,34 +3854,6 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
         }
       });
     }
-  }
-
-  // 6. Arcade VS. / Select Your Bike Badge
-  if (layerVisibility.sleep && (isVs || clampedT >= 9.0)) {
-    const isSel = clampedT >= 9.0;
-    const isFight = isVs && clampedT >= 0.5;
-    const fightFlash = isFight && Math.floor(clampedT * 8) % 2 === 1;
-    const text = isSel
-      ? `${Math.floor((clampedT - 9.0) * 4) % 2 === 0 ? "▶" : "▷"} SELECT YOUR BIKE`
-      : isFight
-        ? "⚡ 350CC BATTLE — FIGHT!"
-        : "⚡ ARCADE VS.";
-    const bw = isFight ? 420 : 350;
-    withTextTransform("sleep", 510, 468, () => {
-      drawBox(
-        510 - bw / 2,
-        444,
-        bw,
-        48,
-        fightFlash ? "rgba(45,10,4,0.95)" : "rgba(0,0,0,0.94)",
-        isSel ? "#2CE8F5" : fightFlash ? "#FF4D33" : "#FFB000",
-        3,
-      );
-      ctx.font = `14px ${fontFamily}`;
-      ctx.textAlign = "center";
-      ctx.fillStyle = isSel ? "#FFFFFF" : "#FFD24C";
-      drawText(text, 510, 469);
-    });
   }
 
   // 7. Callout Box + 3D Leader Line
@@ -3962,37 +3920,38 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   // 8. 2-Line Voiceover Captions (above 320px bottom dead zone)
   if (layerVisibility.captions) {
     const voCue = VOICEOVER_CUES.find((c) => clampedT >= c.start && clampedT < c.end);
-    if (voCue) {
-      const cw = isVolcanoCartoon ? 886 : 842;
-      const ch = isVolcanoCartoon ? 112 : 78;
-      const cx = 510 - cw / 2;
-      const cy = 1920 - 350 - ch;
-      withTextTransform("captions", 510, cy + ch / 2, () => {
-        drawBox(
-          cx,
-          cy,
-          cw,
-          ch,
-          isVolcanoCartoon ? "rgba(22,18,40,0.92)" : "rgba(0,0,0,0.92)",
-          isVolcanoCartoon ? "#FFD24C" : "#2B4263",
-          isVolcanoCartoon ? 4.5 : 2.5,
-          isVolcanoCartoon ? 24 : 0,
-        );
+    const cw = isVolcanoCartoon ? 886 : 842;
+    const ch = isVolcanoCartoon ? 112 : 78;
+    const cx = 510 - cw / 2;
+    const cy = 1920 - 350 - ch;
+    withTextTransform("captions", 510, cy + ch / 2, () => {
+      drawBox(
+        cx,
+        cy,
+        cw,
+        ch,
+        isVolcanoCartoon ? "rgba(22,18,40,0.92)" : "rgba(0,0,0,0.92)",
+        isVolcanoCartoon ? "#FFD24C" : "#2B4263",
+        isVolcanoCartoon ? 4.5 : 2.5,
+        isVolcanoCartoon ? 24 : 0,
+      );
+      if (voCue && Array.isArray(voCue.lines)) {
         ctx.fillStyle = isVolcanoCartoon ? "#FFFAF0" : "#E6F2FF";
         ctx.font = isVolcanoCartoon ? `700 32px ${fontFamily}` : `14px ${fontFamily}`;
         ctx.textAlign = "center";
         const tfCap = textTransforms.captions || { scale: 1, x: 0 };
         const maxCapW = Math.max(200, (STAGE_W - 64) / Math.max(0.5, tfCap.scale));
-        drawText(voCue.lines[0], 510, cy + (isVolcanoCartoon ? 36 : 25), Math.min(cw - 36, maxCapW));
-        drawText(voCue.lines[1], 510, cy + (isVolcanoCartoon ? 78 : 53), Math.min(cw - 36, maxCapW));
-      });
-    }
+        const lineStartY = cy + (isVolcanoCartoon ? 36 : 25);
+        const lineStepY = isVolcanoCartoon ? 42 : 28;
+        for (let li = 0; li < voCue.lines.length; li++) {
+          const lineTxt = String(voCue.lines[li] ?? "").trim();
+          if (lineTxt) {
+            drawText(lineTxt, 510, lineStartY + li * lineStepY, Math.min(cw - 36, maxCapW));
+          }
+        }
+      }
+    });
   }
-
-  // 9. Beat Pulse Dot
-  const beatFrac = clampedT / BEAT_SEC - beatIdx0;
-  const beatPulse = beatFrac < 0.24 ? 1 - beatFrac / 0.24 : 0;
-  drawBox(70, 1554, 12, 12, beatPulse > 0.35 ? "#FFB000" : "#1C2A40", "#FFFFFF", 1.5);
   } finally {
     ctx.restore();
   }
@@ -4904,6 +4863,12 @@ applyInspectHighlight();
   VOICEOVER_CUES = structuredClone(proj.storyboard.voiceoverCues);
   POP_CUES = structuredClone(proj.storyboard.popCues);
   CALLOUT_CUES = structuredClone(proj.storyboard.calloutCues);
+  if (activeSceneId !== "classic-350-vs-cb350") {
+    const looksLikeCb350 = (s) => /classic\s*350|honda\s*cb350|350cc\s*battle/i.test(String(s || ""));
+    VOICEOVER_CUES = VOICEOVER_CUES.filter((c) => !Array.isArray(c?.lines) || !c.lines.some(looksLikeCb350));
+    POP_CUES = POP_CUES.filter((c) => !Array.isArray(c?.chips) || !c.chips.some((ch) => looksLikeCb350(ch?.text)));
+    CALLOUT_CUES = CALLOUT_CUES.filter((c) => !looksLikeCb350(c?.title) && !looksLikeCb350(c?.sub));
+  }
 
   projectFilePathEl.textContent = `projects/${activeProjectId}.pdpv`;
   updateSceneAtTime(currentTime, false);
@@ -4975,7 +4940,7 @@ scheduleAutosave = () => {
 async function switchProjectById(slug, autoPlay = false) {
   if (!slug) return;
   try {
-    const resp = await fetch(`/api/projects/load?id=${encodeURIComponent(slug)}`);
+    const resp = await fetch(`/api/projects/load?id=${encodeURIComponent(slug)}&t=${Date.now()}`, { cache: "no-store" });
     if (resp.ok) {
       const data = await resp.json();
       if (data.ok && data.project) {
@@ -5156,6 +5121,9 @@ async function createNewProject() {
   activeProjectId = slug;
   activeProjectName = rawName;
   activeTopicBanner = rawName.toUpperCase().slice(0, 36);
+  VOICEOVER_CUES = [];
+  POP_CUES = [];
+  CALLOUT_CUES = [];
   newProjectForm.hidden = true;
   await saveActiveProject();
   updateSceneAtTime(currentTime, false);

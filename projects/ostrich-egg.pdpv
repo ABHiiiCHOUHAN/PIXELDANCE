@@ -3,7 +3,7 @@
   "id": "ostrich-egg",
   "name": "I Stood On An Egg?!",
   "bpm": 120,
-  "duration": 10,
+  "duration": 15,
   "topicBanner": "I STOOD ON AN EGG?!",
   "scene": {
     "id": "ostrich-egg",
@@ -40,20 +40,54 @@
       }
     ]
   },
-  "updatedAt": "2026-12-19T06:14:27.242481+00:00",
+  "updatedAt": "2026-12-21T19:35:39.567989+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "2k",
     "safeZoneVisible": false,
     "layerVisibility": {
       "banner": false,
-      "speed": false,
-      "temp": false,
       "pop": false,
-      "sleep": false,
-      "ladder": false,
       "callout": false,
       "captions": false
+    },
+    "textTransforms": {
+      "banner": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      },
+      "pop": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      },
+      "callout": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      },
+      "captions": {
+        "scale": 1,
+        "x": 0,
+        "y": 0,
+        "textOpacity": 1,
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
+      }
     }
   },
   "storyboard": {

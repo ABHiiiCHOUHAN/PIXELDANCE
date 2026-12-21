@@ -7,6 +7,13 @@
       "source": "heygen-com/hyperframes",
       "sourceType": "github"
     },
+    "openai-whisper": {
+      "commit": "d745c3571b4191e85aba716921cd86a9008f48ac",
+      "computedHash": "5ed9715becb428c5f84bce2d79e5e7f912463fee5e3e9cf76365b199b719a866",
+      "skillPath": "skills/openai-whisper/SKILL.md",
+      "source": "openclaw/openclaw",
+      "sourceType": "github"
+    },
     "remotion-best-practices": {
       "commit": "2d814248b8204fd4ee081ec67a8d334f020a3b88",
       "computedHash": "ec90bf764e7a4235eceb114157d9fec15c030527bf9dd238c83a74e9ae04c6d9",

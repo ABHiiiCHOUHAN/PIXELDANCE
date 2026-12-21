@@ -100,11 +100,7 @@ Recommended default **`.pdpv` settings** for clean documentary reels (verified f
   "safeZoneVisible": false,
   "layerVisibility": {
     "banner": true,
-    "speed": false,
-    "temp": false,
     "pop": true,
-    "sleep": false,
-    "ladder": false,
     "callout": false,
     "captions": true
   }

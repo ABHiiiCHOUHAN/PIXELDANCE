@@ -16,11 +16,11 @@
   - Grid-free 5-band Bayer-dithered Arctic daytime blue sky with pixel sun, drifting clouds, and horizon icebergs.
 - **Deterministic `120 BPM` Timeline (`0.0s – 10.0s`, Beats `01 – 20`):**
   - Pure time-driven `updateSceneAtTime(t)` state so scrubbing, stepping, pausing, and video exporting are 100% frame-accurate.
-  - Includes 3D-projected `1px` leader-line callouts, beat-3 `SLEEP ✕` stamp, 2-line voiceover captions, and a 4-stage mode ladder.
+  - Includes 3D-projected `1px` leader-line callouts, title banner, pop chips, and 2-line voiceover captions.
 - **Instagram Reels Safe-Zone Compliance (`996 × 1400 px`):**
   - Keeps all active HUD text, 2-line captions, and centered 3D subjects clear of the `108 px` top, `310–320 px` bottom, `60 px` left, and `84–120 px` right dead zones, with a toggleable `SAFE ZONE` visual overlay.
 - **Studio Controls & Individual Layer Toggles:**
-  - Toggle every text/HUD layer individually (`BANNER`, `SPEED`, `TEMP`, `POP TEXT`, `SLEEP ✕`, `LADDER`, `CALLOUT`, `CAPTIONS`, or `ALL OFF`/`ON`).
+  - Toggle every active text/HUD layer individually (`Banner`, `Pop Chips`, `Callouts`, `Captions`, or `All Off`/`On`).
   - `CLEAN [H]` hides all transport, settings, and chat panels for distraction-free viewing or screen recording.
 - **`720P` / `1080P` / `2K` Video Render (`MediaRecorder`):**
   - Composites the nearest-neighbor upscaled WebGL stage, active HUD/captions, and `120 BPM` WebAudio soundtrack into a downloadable `.mp4` or `.webm` at `720×1280`, `1080×1920`, or `1440×2560`.

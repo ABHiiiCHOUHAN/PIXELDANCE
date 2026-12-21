@@ -3,7 +3,7 @@
   "id": "laika-space-dog",
   "name": "Laika: The Stray Who Touched the Stars (30s)",
   "bpm": 120,
-  "duration": 45,
+  "duration": 30,
   "topicBanner": "LAIKA \u00b7 1957",
   "scene": {
     "id": "laika-space-dog",
@@ -17,37 +17,37 @@
     "timelineSegments": [
       {
         "start": 0,
-        "end": 6.75,
+        "end": 4.5,
         "rig": "moscow",
         "mode": "MOSCOW 1957"
       },
       {
-        "start": 6.75,
-        "end": 15.75,
+        "start": 4.5,
+        "end": 10.5,
         "rig": "launch",
         "mode": "LAUNCH!"
       },
       {
-        "start": 15.75,
-        "end": 27.75,
+        "start": 10.5,
+        "end": 18.5,
         "rig": "cabin",
         "mode": "SPUTNIK 2"
       },
       {
-        "start": 27.75,
-        "end": 35.25,
+        "start": 18.5,
+        "end": 23.5,
         "rig": "vast-space",
         "mode": "THE STARS"
       },
       {
-        "start": 35.25,
-        "end": 45,
+        "start": 23.5,
+        "end": 30,
         "rig": "memorial",
         "mode": "MEMORIAL"
       }
     ]
   },
-  "updatedAt": "2026-12-21T18:35:36.477211+00:00",
+  "updatedAt": "2026-12-21T19:35:39.567989+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "2k",
@@ -55,70 +55,46 @@
     "safeZoneVisible": false,
     "layerVisibility": {
       "banner": true,
-      "speed": true,
-      "temp": false,
-      "pop": false,
-      "sleep": false,
-      "ladder": false,
+      "pop": true,
       "callout": false,
       "captions": true
     },
     "textTransforms": {
       "banner": {
-        "scale": 1.6,
-        "x": 0,
-        "y": 5,
-        "textOpacity": 1,
-        "boxOpacity": 1
-      },
-      "speed": {
-        "scale": 1,
-        "x": 0,
-        "y": 6,
-        "textOpacity": 1,
-        "boxOpacity": 1
-      },
-      "temp": {
         "scale": 1,
         "x": 0,
         "y": 0,
         "textOpacity": 1,
-        "boxOpacity": 1
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
       },
       "pop": {
         "scale": 1,
         "x": 0,
         "y": 0,
         "textOpacity": 1,
-        "boxOpacity": 1
-      },
-      "sleep": {
-        "scale": 1,
-        "x": 0,
-        "y": 0,
-        "textOpacity": 1,
-        "boxOpacity": 1
-      },
-      "ladder": {
-        "scale": 1,
-        "x": 0,
-        "y": 0,
-        "textOpacity": 1,
-        "boxOpacity": 1
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
       },
       "callout": {
         "scale": 1,
         "x": 0,
         "y": 0,
         "textOpacity": 1,
-        "boxOpacity": 1
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
       },
       "captions": {
-        "scale": 1.4,
+        "scale": 1,
         "x": 0,
         "y": 0,
         "textOpacity": 1,
-        "boxOpacity": 1
+        "boxOpacity": 1,
+        "textColor": "",
+        "boxColor": ""
       }
     }
   },
@@ -126,113 +102,101 @@
     "voiceoverCues": [
       {
         "start": 0,
-        "end": 6.75,
+        "end": 4.5,
         "lines": [
-          "In 1957, a stray dog wandered Moscow\u2014",
-          "about to leave Earth forever."
+          "In 1957, a stray dog wandered the freezing streets of Moscow\u2014",
+          "never knowing she was about to leave Earth forever."
         ]
       },
       {
-        "start": 6.75,
-        "end": 15.75,
+        "start": 4.5,
+        "end": 10.5,
         "lines": [
-          "Chosen for her calm spirit, Laika",
-          "boarded Sputnik 2 into orbit."
+          "Chosen for her calm spirit, Laika boarded Sputnik 2\u2014",
+          "becoming the first living creature launched into orbit."
         ]
       },
       {
-        "start": 15.75,
-        "end": 27.75,
+        "start": 10.5,
+        "end": 18.5,
         "lines": [
-          "Inside her tiny padded capsule,",
-          "her heartbeat echoed back to Earth."
+          "Weightless above the atmosphere, her heart raced\u2014",
+          "until she looked out the window at our glowing blue planet."
         ]
       },
       {
-        "start": 27.75,
-        "end": 35.25,
+        "start": 18.5,
+        "end": 23.5,
         "lines": [
-          "She drifted into the endless dark\u2014",
+          "She never came back to Earth\u2026 drifting into the dark",
           "until she became part of the stars."
         ]
       },
       {
-        "start": 35.25,
-        "end": 45,
+        "start": 23.5,
+        "end": 30,
         "lines": [
-          "Years later, Moscow built her a monument\u2014",
-          "so she would never be forgotten."
+          "Years later, people built her a monument in Moscow\u2014",
+          "so the stray who opened the sky would never be forgotten."
         ]
       }
     ],
     "popCues": [
       {
         "start": 0,
-        "end": 6.75,
+        "end": 4.5,
         "chips": [
           {
             "text": "MOSCOW \u00b7 NOV 1957",
             "cls": "is-cyan"
-          },
-          {
-            "text": "STRAY DOG LAIKA",
-            "cls": ""
           }
         ]
       },
       {
-        "start": 6.75,
-        "end": 15.75,
+        "start": 4.5,
+        "end": 10.5,
         "chips": [
           {
-            "text": "BAIKONUR \u00b7 SITE 1",
-            "cls": "is-coral"
-          },
-          {
-            "text": "\u041f\u0423\u0421\u041a \u00b7 LIFTOFF!",
-            "cls": ""
-          }
-        ]
-      },
-      {
-        "start": 15.75,
-        "end": 27.75,
-        "chips": [
-          {
-            "text": "CCCP \u00b7 SPUTNIK 2",
+            "text": "SPUTNIK 2",
             "cls": "is-coral"
           },
           {
             "text": "FIRST IN ORBIT",
-            "cls": "is-black"
+            "cls": ""
           }
         ]
       },
       {
-        "start": 27.75,
-        "end": 35.25,
+        "start": 10.5,
+        "end": 18.5,
         "chips": [
           {
-            "text": "ENDLESS SPACE",
-            "cls": "is-cyan"
-          },
-          {
-            "text": "PART OF THE STARS",
-            "cls": "is-black"
-          }
-        ]
-      },
-      {
-        "start": 35.25,
-        "end": 45,
-        "chips": [
-          {
-            "text": "\u041b\u0410\u0419\u041a\u0410 \u00b7 3\u00b7XI\u00b71957",
+            "text": "ZERO GRAVITY",
             "cls": ""
           },
           {
-            "text": "MOSCOW MEMORIAL",
+            "text": "BLUE PLANET",
             "cls": "is-cyan"
+          }
+        ]
+      },
+      {
+        "start": 18.5,
+        "end": 23.5,
+        "chips": [
+          {
+            "text": "INTO THE STARS",
+            "cls": "is-black"
+          }
+        ]
+      },
+      {
+        "start": 23.5,
+        "end": 30,
+        "chips": [
+          {
+            "text": "LAIKA \u00b7 3 XI 1957",
+            "cls": ""
           }
         ]
       }
