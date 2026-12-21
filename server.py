@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -14,6 +15,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -23,6 +25,25 @@ PROJECTS_DIR = (ROOT_DIR / "projects").resolve()
 PROJECTS_DIR.mkdir(exist_ok=True)
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 PORT = int(os.environ.get("PIXEL_REELS_PORT", "4173"))
+EXPORT_ROOT = (Path(tempfile.gettempdir()) / "pixeldance_exports").resolve()
+EXPORT_ROOT.mkdir(exist_ok=True)
+SESSION_ID_RE = re.compile(r"^[a-f0-9]{16,32}$")
+
+
+def find_ffmpeg() -> str | None:
+    """Return path to ffmpeg binary if installed (system PATH, Homebrew, or imageio-ffmpeg)."""
+    for candidate in (shutil.which("ffmpeg"), "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"):
+        if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    try:
+        import imageio_ffmpeg  # type: ignore
+
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and os.path.isfile(exe) and os.access(exe, os.X_OK):
+            return exe
+    except Exception:
+        pass
+    return None
 
 LS_ADDRESS = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
 CSRF_TOKEN = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
@@ -318,6 +339,11 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": str(exc)})
             return
 
+        if parsed.path == "/api/export/capabilities":
+            ffmpeg_bin = find_ffmpeg()
+            self._send_json(200, {"ok": True, "ffmpegAvailable": bool(ffmpeg_bin)})
+            return
+
         if parsed.path == "/api/antigravity/health":
             connected = bool(LS_ADDRESS and CSRF_TOKEN)
             recent = []
@@ -476,6 +502,99 @@ class PixelReelsHandler(BaseHTTPRequestHandler):
                 200,
                 {"ok": True, "id": slug, "file": f"projects/{fp.name}", "updatedAt": now_iso},
             )
+            return
+
+        if parsed.path == "/api/export/start":
+            if not find_ffmpeg():
+                sys.stderr.write("[export] /api/export/start -> 501 ffmpeg not installed\n")
+                self._send_json(501, {"ok": False, "error": "ffmpeg not installed on host."})
+                return
+            sid = uuid.uuid4().hex
+            session_dir = (EXPORT_ROOT / sid).resolve()
+            if session_dir.parent != EXPORT_ROOT:
+                sys.stderr.write("[export] /api/export/start -> 403 invalid export path\n")
+                self._send_json(403, {"ok": False, "error": "Invalid export path."})
+                return
+            session_dir.mkdir(parents=True, exist_ok=True)
+            self._send_json(200, {"ok": True, "sessionId": sid})
+            return
+
+        if parsed.path == "/api/export/frame":
+            qs = urllib.parse.parse_qs(parsed.query)
+            sid = (qs.get("id") or [""])[0].strip()
+            frame_str = (qs.get("frame") or [""])[0].strip()
+            if not SESSION_ID_RE.match(sid) or not frame_str.isdigit():
+                sys.stderr.write(f"[export] /api/export/frame -> 400 bad sid/frame ({sid!r}, {frame_str!r})\n")
+                self._send_json(400, {"ok": False, "error": "Invalid sessionId or frame index."})
+                return
+            frame_idx = int(frame_str)
+            if frame_idx < 0 or frame_idx > 20000:
+                sys.stderr.write(f"[export] /api/export/frame -> 400 frame out of bounds ({frame_idx})\n")
+                self._send_json(400, {"ok": False, "error": "Frame index out of bounds."})
+                return
+            session_dir = (EXPORT_ROOT / sid).resolve()
+            if session_dir.parent != EXPORT_ROOT or not session_dir.is_dir():
+                sys.stderr.write(f"[export] /api/export/frame -> 404 session not found ({sid})\n")
+                self._send_json(404, {"ok": False, "error": "Export session not found."})
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 25 * 1024 * 1024:
+                sys.stderr.write(f"[export] /api/export/frame -> 400 invalid payload size ({length})\n")
+                self._send_json(400, {"ok": False, "error": f"Invalid frame payload size ({length} bytes)."})
+                return
+            raw_png = self.rfile.read(length)
+            frame_path = session_dir / f"frame_{frame_idx:05d}.png"
+            frame_path.write_bytes(raw_png)
+            self._send_json(200, {"ok": True, "frame": frame_idx})
+            return
+
+        if parsed.path == "/api/export/finish":
+            ffmpeg_bin = find_ffmpeg()
+            if not ffmpeg_bin:
+                sys.stderr.write("[export] /api/export/finish -> 501 ffmpeg not installed\n")
+                self._send_json(501, {"ok": False, "error": "ffmpeg not installed on host."})
+                return
+            qs = urllib.parse.parse_qs(parsed.query)
+            sid = (qs.get("id") or [""])[0].strip()
+            fps_str = (qs.get("fps") or ["30"])[0].strip()
+            fps = int(fps_str) if fps_str.isdigit() and 1 <= int(fps_str) <= 60 else 30
+            if not SESSION_ID_RE.match(sid):
+                sys.stderr.write(f"[export] /api/export/finish -> 400 invalid sid ({sid!r})\n")
+                self._send_json(400, {"ok": False, "error": "Invalid sessionId."})
+                return
+            session_dir = (EXPORT_ROOT / sid).resolve()
+            if session_dir.parent != EXPORT_ROOT or not session_dir.is_dir():
+                sys.stderr.write(f"[export] /api/export/finish -> 404 session not found ({sid})\n")
+                self._send_json(404, {"ok": False, "error": "Export session not found."})
+                return
+            out_mp4 = session_dir / "output.mp4"
+            cmd = [
+                ffmpeg_bin,
+                "-y",
+                "-framerate", str(fps),
+                "-i", str(session_dir / "frame_%05d.png"),
+                "-c:v", "libx264",
+                "-pix_fmt", "yuv420p",
+                "-crf", "18",
+                "-movflags", "+faststart",
+                str(out_mp4),
+            ]
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+            if res.returncode != 0 or not out_mp4.is_file():
+                err_tail = (res.stderr or "").strip()[-240:] or "ffmpeg failed"
+                sys.stderr.write(f"[export] /api/export/finish -> 500 {err_tail}\n")
+                shutil.rmtree(session_dir, ignore_errors=True)
+                self._send_json(500, {"ok": False, "error": err_tail})
+                return
+            mp4_bytes = out_mp4.read_bytes()
+            shutil.rmtree(session_dir, ignore_errors=True)
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Cache-Control", "no-store")
+            self._send_security_headers()
+            self.send_header("Content-Length", str(len(mp4_bytes)))
+            self.end_headers()
+            self.wfile.write(mp4_bytes)
             return
 
         if parsed.path == "/api/antigravity/focus":

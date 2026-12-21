@@ -81,6 +81,11 @@
           </button>
         </div>
 
+        <div class="segmented" role="radiogroup" aria-label="Export Mode">
+          <button class="seg-btn export-mode-btn is-active" data-export-mode="browser" type="button" title="Offline Browser Frame-by-Frame Capture">Browser</button>
+          <button id="ffmpeg-mode-btn" class="seg-btn export-mode-btn" data-export-mode="ffmpeg" type="button" title="PNG Sequence + Local FFmpeg H.264 MP4">FFmpeg</button>
+        </div>
+
         <div class="segmented" role="radiogroup" aria-label="Export Resolution">
           <button class="seg-btn res-btn" data-res="720p" type="button">720p</button>
           <button class="seg-btn res-btn is-active" data-res="1080p" type="button">1080p</button>
@@ -116,14 +121,14 @@
                 <span class="safe-zone-tag">REELS SAFE ZONE 996×1400</span>
               </div>
 
-              <div id="topic-banner" class="topic-banner">CLASSIC 350 VS CB350</div>
+              <div id="topic-banner" class="topic-banner" data-hud-layer="banner">CLASSIC 350 VS CB350</div>
 
-              <div id="speed-pill" class="speed-pill is-real">
+              <div id="speed-pill" class="speed-pill is-real" data-hud-layer="speed">
                 <span id="speed-icon" class="speed-icon">▶</span>
                 <span id="speed-label">350CC VS.</span>
               </div>
 
-              <div id="telemetry-pill" class="telemetry-pill scoreboard-pill" aria-label="Scoreboard">
+              <div id="telemetry-pill" class="telemetry-pill scoreboard-pill" data-hud-layer="temp" aria-label="Scoreboard">
                 <div class="score-hdr">SCORE ★</div>
                 <div class="telemetry-row">
                   <span class="tele-key score-re">RE</span>
@@ -135,7 +140,7 @@
                 </div>
               </div>
 
-              <aside id="rpm-ladder" class="rpm-ladder" aria-label="Stage Ladder">
+              <aside id="rpm-ladder" class="rpm-ladder" data-hud-layer="ladder" aria-label="Stage Ladder">
                 <div class="ladder-header">ROUND</div>
                 <div class="ladder-rungs">
                   <div class="ladder-rung" data-stage="0">
@@ -162,15 +167,15 @@
                 <div id="bpm-readout" class="ladder-bpm">BEAT 01</div>
               </aside>
 
-              <div id="sleep-badge" class="sleep-badge" hidden>
+              <div id="sleep-badge" class="sleep-badge" data-hud-layer="sleep" hidden>
                 <span id="sleep-icon" class="sleep-moon">⚡</span>
                 <span id="sleep-word" class="sleep-word">350CC BATTLE — FIGHT!</span>
                 <span id="sleep-x" class="sleep-x" hidden>FIGHT!</span>
               </div>
 
-              <div id="callout-layer" class="callout-layer"></div>
-              <div id="headline-pop" class="headline-pop"></div>
-              <div id="vo-caption" class="vo-caption"></div>
+              <div id="callout-layer" class="callout-layer" data-hud-layer="callout"></div>
+              <div id="headline-pop" class="headline-pop" data-hud-layer="pop"></div>
+              <div id="vo-caption" class="vo-caption" data-hud-layer="captions"></div>
               <div id="beat-dot" class="beat-dot" title="120 BPM Beat Sync"></div>
             </div>
 
@@ -328,7 +333,12 @@
                   Reset
                 </button>
               </div>
-              <select id="text-target-select" class="ui-select full-width" aria-label="Select overlay layer">
+              <div id="selected-layer-pill" class="selected-layer-pill" title="Click any text or badge directly on the 9:16 preview to inspect &amp; style it">
+                <span class="inspect-dot"></span>
+                <span id="selected-layer-name">Banner (Title)</span>
+                <span class="inspect-hint">Click preview to pick</span>
+              </div>
+              <select id="text-target-select" class="sr-only" aria-label="Selected overlay layer">
                 <option value="banner">Banner (Title)</option>
                 <option value="speed">Status Pill</option>
                 <option value="temp">Scoreboard</option>

@@ -109,6 +109,7 @@ function createDefaultTextTransforms() {
 const textTransforms = createDefaultTextTransforms();
 
 const textTargetSelectEl = document.getElementById("text-target-select");
+const selectedLayerNameEl = document.getElementById("selected-layer-name");
 const textScaleSliderEl = document.getElementById("text-scale-slider");
 const textXSliderEl = document.getElementById("text-x-slider");
 const textYSliderEl = document.getElementById("text-y-slider");
@@ -186,6 +187,45 @@ function applyTransformToElement(el, key) {
   el.style.setProperty("--hud-box-alpha", String(tf.boxOpacity ?? 1));
 }
 
+const LAYER_DISPLAY_NAMES = {
+  banner: "Banner (Title)",
+  speed: "Status Pill",
+  temp: "Scoreboard",
+  pop: "Pop Chips",
+  sleep: "VS / Badge",
+  ladder: "Stage Ladder",
+  callout: "Callout Box",
+  captions: "Captions",
+};
+
+let inspectedLayerKey = "banner";
+
+function applyInspectHighlight() {
+  for (const k of TEXT_TRANSFORM_KEYS) {
+    const el = k === "callout" ? calloutLayer.querySelector(".callout-box") : TEXT_TRANSFORM_ELEMENTS[k];
+    if (!el) continue;
+    const isSel = k === inspectedLayerKey;
+    el.classList.toggle("is-inspect-selected", isSel);
+    if (isSel) {
+      el.setAttribute("data-inspect-label", LAYER_DISPLAY_NAMES[k] || k);
+    } else {
+      el.removeAttribute("data-inspect-label");
+    }
+  }
+}
+
+function selectInspectLayer(key, { switchTab = false } = {}) {
+  if (!TEXT_TRANSFORM_KEYS.includes(key)) return;
+  inspectedLayerKey = key;
+  if (textTargetSelectEl) textTargetSelectEl.value = key;
+  if (selectedLayerNameEl) selectedLayerNameEl.textContent = LAYER_DISPLAY_NAMES[key] || key;
+  syncTextTransformControls();
+  applyInspectHighlight();
+  if (switchTab && typeof activateInspectorTab === "function") {
+    activateInspectorTab("overlays");
+  }
+}
+
 function applyAllTextTransforms() {
   for (const key of TEXT_TRANSFORM_KEYS) {
     if (key === "callout") {
@@ -195,6 +235,7 @@ function applyAllTextTransforms() {
       applyTransformToElement(TEXT_TRANSFORM_ELEMENTS[key], key);
     }
   }
+  applyInspectHighlight();
 }
 
 function syncTextTransformControls() {
@@ -213,7 +254,33 @@ function syncTextTransformControls() {
 }
 
 if (textTargetSelectEl) {
-  textTargetSelectEl.addEventListener("change", syncTextTransformControls);
+  textTargetSelectEl.addEventListener("change", () => {
+    selectInspectLayer(textTargetSelectEl.value, { switchTab: false });
+  });
+}
+
+// Direct click-to-inspect on any overlay inside the 9:16 stage
+const stageFrameForInspect = document.getElementById("stage-frame");
+if (stageFrameForInspect) {
+  stageFrameForInspect.addEventListener("click", (e) => {
+    if (document.body.classList.contains("clean-mode") || isRenderingVideo) return;
+    const hitCallout = e.target.closest(".callout-box");
+    if (hitCallout) {
+      e.stopPropagation();
+      selectInspectLayer("callout", { switchTab: true });
+      return;
+    }
+    const hitLayer = e.target.closest("[data-hud-layer]");
+    if (hitLayer && hitLayer.dataset.hudLayer) {
+      e.stopPropagation();
+      selectInspectLayer(hitLayer.dataset.hudLayer, { switchTab: true });
+      return;
+    }
+    // Clicking empty canvas space clears the inspect outline
+    inspectedLayerKey = null;
+    if (selectedLayerNameEl) selectedLayerNameEl.textContent = "None (click preview)";
+    applyInspectHighlight();
+  });
 }
 const onTextTransformInput = () => {
   const key = textTargetSelectEl?.value || "banner";
@@ -225,6 +292,7 @@ const onTextTransformInput = () => {
     boxOpacity: boxOpacitySliderEl?.value,
   });
   syncTextTransformControls();
+applyInspectHighlight();
   applyAllTextTransforms();
   scheduleAutosave();
 };
@@ -238,11 +306,13 @@ if (textResetBtnEl) {
     const key = textTargetSelectEl?.value || "banner";
     textTransforms[key] = { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
     syncTextTransformControls();
+applyInspectHighlight();
     applyAllTextTransforms();
     scheduleAutosave();
   });
 }
 syncTextTransformControls();
+applyInspectHighlight();
 
 const playBtn = document.getElementById("play-btn");
 const resetBtn = document.getElementById("reset-btn");
@@ -321,6 +391,61 @@ for (const rb of resBtns) {
     scheduleAutosave();
   });
 }
+const exportModeBtns = Array.from(document.querySelectorAll(".export-mode-btn"));
+const ffmpegModeBtn = document.getElementById("ffmpeg-mode-btn");
+const LS_EXPORT_MODE_KEY = "pixeldance_export_mode_v1";
+let selectedExportMode = (() => {
+  try {
+    const saved = localStorage.getItem(LS_EXPORT_MODE_KEY);
+    return saved === "browser" || saved === "ffmpeg" ? saved : "ffmpeg";
+  } catch {
+    return "ffmpeg";
+  }
+})();
+let serverFfmpegAvailable = false;
+
+function syncExportModeUI() {
+  for (const btn of exportModeBtns) {
+    btn.classList.toggle("is-active", btn.dataset.exportMode === selectedExportMode);
+  }
+  if (ffmpegModeBtn) {
+    ffmpegModeBtn.classList.toggle("is-unavailable", !serverFfmpegAvailable);
+    ffmpegModeBtn.title = serverFfmpegAvailable
+      ? "PNG Sequence + Local FFmpeg H.264 MP4"
+      : "FFmpeg not installed — run: brew install ffmpeg && restart server.py";
+  }
+}
+
+for (const btn of exportModeBtns) {
+  btn.addEventListener("click", () => {
+    if (isRenderingVideo) return;
+    selectedExportMode = btn.dataset.exportMode === "ffmpeg" ? "ffmpeg" : "browser";
+    try {
+      localStorage.setItem(LS_EXPORT_MODE_KEY, selectedExportMode);
+    } catch {
+      // Ignore storage errors
+    }
+    syncExportModeUI();
+  });
+}
+
+(async () => {
+  try {
+    const resp = await fetch("/api/export/capabilities");
+    if (resp.ok) {
+      const data = await resp.json();
+      serverFfmpegAvailable = Boolean(data.ffmpegAvailable);
+      if (!serverFfmpegAvailable && selectedExportMode === "ffmpeg") {
+        selectedExportMode = "browser";
+      }
+    }
+  } catch {
+    serverFfmpegAvailable = false;
+    selectedExportMode = "browser";
+  }
+  syncExportModeUI();
+})();
+
 const renderBtn = document.getElementById("render-btn");
 const renderOverlay = document.getElementById("render-overlay");
 const renderStatus = document.getElementById("render-status");
@@ -644,6 +769,7 @@ function triggerStepAudio(stepIdx0) {
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: false,
+  alpha: false,
   powerPreference: "high-performance",
   preserveDrawingBuffer: true,
 });
@@ -651,6 +777,31 @@ renderer.setPixelRatio(1);
 renderer.setSize(STAGE_W, STAGE_H, false);
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+let exportFrameIndex = 0;
+let isWebglContextLost = false;
+const boundContextLossCanvases = new WeakSet();
+
+function attachContextLossHandlers(targetCanvas) {
+  if (!targetCanvas || boundContextLossCanvases.has(targetCanvas)) return;
+  boundContextLossCanvases.add(targetCanvas);
+  targetCanvas.addEventListener("webglcontextlost", (ev) => {
+    ev.preventDefault();
+    isWebglContextLost = true;
+    console.warn(`[PIXELDANCE] webglcontextlost at exportFrameIndex=${exportFrameIndex}`);
+    if (isRenderingVideo && renderStatus) {
+      renderStatus.textContent = `WebGL context lost at frame ${exportFrameIndex} — waiting to restore...`;
+    }
+  });
+  targetCanvas.addEventListener("webglcontextrestored", () => {
+    isWebglContextLost = false;
+    console.info(`[PIXELDANCE] webglcontextrestored — resuming from frame ${exportFrameIndex}`);
+    if (isRenderingVideo && renderStatus) {
+      renderStatus.textContent = `Context restored — resuming export...`;
+    }
+  });
+}
+attachContextLossHandlers(canvas);
 
 const scene = new THREE.Scene();
 
@@ -3126,12 +3277,13 @@ let activeRecorder = null;
 let renderTimerId = null;
 
 function pickVideoMimeType() {
+  // Prefer VP9/VP8 WebM before H.264 MP4 in MediaRecorder (macOS VideoToolbox avc1 + captureStream often outputs black frames)
   const candidates = [
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    "video/mp4",
     "video/webm;codecs=vp9,opus",
     "video/webm;codecs=vp8,opus",
     "video/webm",
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4",
   ];
   for (const mime of candidates) {
     if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(mime)) {
@@ -3632,25 +3784,44 @@ function drawHudToExportCanvas(ctx, exportW, exportH, t) {
   }
 }
 
-function finishRenderUI() {
+function finishRenderUI({ keepErrorModal = false } = {}) {
   isRenderingVideo = false;
   if (renderTimerId !== null) {
     clearTimeout(renderTimerId);
     renderTimerId = null;
   }
-  renderOverlay.hidden = true;
+  if (!keepErrorModal) {
+    renderOverlay.hidden = true;
+    if (cancelRenderBtn) cancelRenderBtn.textContent = "Cancel";
+  } else if (cancelRenderBtn) {
+    cancelRenderBtn.textContent = "Close";
+  }
   renderBtn.disabled = false;
   for (const rb of resBtns) rb.disabled = false;
 }
 
+function showExportErrorInModal(title, detail) {
+  console.error(`[PIXELDANCE Export] ${title}: ${detail}`);
+  renderOverlay.hidden = false;
+  renderStatus.textContent = title;
+  renderMeta.textContent = detail;
+  finishRenderUI({ keepErrorModal: true });
+}
+
 function cancelVideoRender() {
-  if (!isRenderingVideo) return;
+  if (!isRenderingVideo) {
+    // Allow "Close" button to dismiss an error modal after export stopped
+    finishRenderUI({ keepErrorModal: false });
+    isPlaying = true;
+    playBtn.textContent = "PAUSE";
+    return;
+  }
   if (activeRecorder && activeRecorder.state !== "inactive") {
     activeRecorder.onstop = null;
     activeRecorder.stop();
   }
   activeRecorder = null;
-  finishRenderUI();
+  finishRenderUI({ keepErrorModal: false });
   isPlaying = true;
   playBtn.textContent = "PAUSE";
 }
@@ -3659,11 +3830,6 @@ async function startVideoRender() {
   if (isRenderingVideo) return;
   const presetKey = selectedRenderRes;
   const preset = RENDER_PRESETS[presetKey] || RENDER_PRESETS["1080p"];
-  const mimeType = pickVideoMimeType();
-  if (!mimeType) {
-    alert("MediaRecorder is not supported in this browser.");
-    return;
-  }
 
   if (document.fonts && document.fonts.ready) {
     await document.fonts.ready;
@@ -3673,24 +3839,253 @@ async function startVideoRender() {
     ensureAudioContext();
   }
 
+  // Check if local server has FFmpeg available when FFmpeg mode is selected
+  let ffmpegAvailable = false;
+  if (selectedExportMode === "ffmpeg") {
+    try {
+      const capResp = await fetch("/api/export/capabilities");
+      if (capResp.ok) {
+        const capData = await capResp.json();
+        ffmpegAvailable = Boolean(capData.ffmpegAvailable);
+        serverFfmpegAvailable = ffmpegAvailable;
+        syncExportModeUI();
+      }
+    } catch {
+      ffmpegAvailable = false;
+    }
+    if (!ffmpegAvailable) {
+      alert("FFmpeg is not installed on this Mac.\n\nRun: brew install ffmpeg\nand restart server.py — or switch the toggle to Browser mode.");
+      return;
+    }
+  }
+
+  const mimeType = pickVideoMimeType();
+  if (!ffmpegAvailable && !mimeType) {
+    alert("Neither local FFmpeg nor MediaRecorder is available.");
+    return;
+  }
+
   isRenderingVideo = true;
   isPlaying = false;
   playBtn.textContent = "PLAY";
   renderBtn.disabled = true;
   for (const rb of resBtns) rb.disabled = true;
   renderOverlay.hidden = false;
-  renderStatus.textContent = `RENDERING ${preset.label} (${preset.w}×${preset.h})...`;
+  renderStatus.textContent = `Warming shaders for ${preset.label} (${preset.w}×${preset.h})...`;
   renderBarFill.style.width = "0%";
   renderMeta.textContent = `0.00s / ${DURATION.toFixed(2)}s`;
 
   const exportCanvas = document.createElement("canvas");
   exportCanvas.width = preset.w;
   exportCanvas.height = preset.h;
-  const ctx = exportCanvas.getContext("2d");
+  const ctx = exportCanvas.getContext("2d", { alpha: false, willReadFrequently: true });
 
   const fps = 30;
   const totalFrames = Math.round(DURATION * fps);
-  const stream = exportCanvas.captureStream(fps);
+
+  const getDedicatedReel = () => {
+    if (activeSceneId === "titanic-1912") return ensureTitanicReel();
+    if (activeSceneId === "laika-space-dog") return ensureLaikaCartoonReel();
+    if (activeSceneId === "volcano-cartoon") return ensureVolcanoCartoonReel();
+    return null;
+  };
+
+  // Ensure scene background + context loss listener + shader warmup before Frame 0
+  if (!scene.background) scene.background = defaultArcadeSkyTex;
+  const warmDedicated = getDedicatedReel();
+  if (warmDedicated?.domElement) attachContextLossHandlers(warmDedicated.domElement);
+  try {
+    if (warmDedicated?.renderer && warmDedicated?.scene && warmDedicated?.camera) {
+      warmDedicated.renderer.compile(warmDedicated.scene, warmDedicated.camera);
+    } else {
+      renderer.compile(scene, camera);
+    }
+  } catch {
+    // Continue gracefully if a custom scene manages compilation internally
+  }
+
+  lastStepIdx = -1;
+  currentTime = 0;
+  exportFrameIndex = 0;
+
+  const paintFrameAt = (tSec) => {
+    currentTime = Math.min(DURATION - 0.001, Math.max(0, tSec));
+    renderer.setPixelRatio(1);
+    if (camera.aspect !== STAGE_W / STAGE_H) {
+      camera.aspect = STAGE_W / STAGE_H;
+      camera.updateProjectionMatrix();
+    }
+    updateSceneAtTime(currentTime, audioEnabled && !audioUserMuted);
+    const dedicatedReel = getDedicatedReel();
+    const isDedicatedExport = Boolean(dedicatedReel);
+    if (!isDedicatedExport) {
+      composer.render();
+    } else if (dedicatedReel.domElement) {
+      attachContextLossHandlers(dedicatedReel.domElement);
+    }
+
+    const activeRenderer = dedicatedReel ? dedicatedReel.renderer : renderer;
+    const srcCanvas = dedicatedReel ? dedicatedReel.domElement : canvas;
+    if (activeRenderer && activeRenderer.domElement !== srcCanvas) {
+      throw new Error("Canvas mismatch: activeRenderer.domElement !== captured srcCanvas");
+    }
+    if (!srcCanvas || srcCanvas.width === 0 || srcCanvas.height === 0) {
+      throw new Error(`Invalid source canvas dimensions (${srcCanvas?.width}x${srcCanvas?.height})`);
+    }
+
+    const glCtx = activeRenderer.getContext();
+    if (glCtx && typeof glCtx.finish === "function") {
+      glCtx.finish(); // Guarantee GPU completes all passes before readback
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = isDedicatedExport;
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, preset.w, preset.h);
+    ctx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, 0, 0, preset.w, preset.h);
+
+    // Verify at least one non-black pixel was copied from WebGL (catch silent black-frame readbacks)
+    const samplePts = [
+      [0.5, 0.5],
+      [0.25, 0.25],
+      [0.75, 0.25],
+      [0.25, 0.75],
+      [0.75, 0.75],
+    ];
+    let maxLuma = 0;
+    for (const [nx, ny] of samplePts) {
+      const px = ctx.getImageData(Math.floor(preset.w * nx), Math.floor(preset.h * ny), 1, 1).data;
+      maxLuma = Math.max(maxLuma, px[0], px[1], px[2]);
+    }
+    if (maxLuma === 0 && exportFrameIndex === 0) {
+      console.warn(`[PIXELDANCE Export] Frame ${exportFrameIndex} sampled 0x000000 from ${srcCanvas.className || srcCanvas.id}`);
+    }
+
+    drawHudToExportCanvas(ctx, preset.w, preset.h, currentTime);
+    ctx.getImageData(0, 0, 1, 1);
+  };
+
+  const waitWhileContextLost = async () => {
+    while (isWebglContextLost && isRenderingVideo) {
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  };
+
+  const awaitAnimationFrame = () =>
+    new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+  const canvasToPngBlob = (targetCanvas) =>
+    new Promise((resolve) => targetCanvas.toBlob((blob) => resolve(blob), "image/png"));
+
+  const readErrorPayload = async (resp, fallbackMsg) => {
+    let detail = fallbackMsg;
+    try {
+      const txt = await resp.text();
+      try {
+        const parsed = JSON.parse(txt);
+        if (parsed?.error) detail = parsed.error;
+      } catch {
+        if (txt) detail = txt.slice(0, 200);
+      }
+    } catch {
+      // Keep fallbackMsg
+    }
+    console.error(`[PIXELDANCE Export] ${resp.url} -> HTTP ${resp.status}: ${detail}`);
+    return `HTTP ${resp.status}: ${detail}`;
+  };
+
+  // Warm up Frame 0 before capture begins
+  try {
+    paintFrameAt(0);
+    await awaitAnimationFrame();
+  } catch (err) {
+    showExportErrorInModal("Export Warmup Failed", err.message);
+    return;
+  }
+
+  // Mode A: Frame-by-frame PNG upload + local FFmpeg H.264/MP4 mux
+  if (ffmpegAvailable) {
+    renderStatus.textContent = `Offline Rendering ${preset.label} (FFmpeg)...`;
+    let sessionId = null;
+    try {
+      const startResp = await fetch("/api/export/start", {
+        method: "POST",
+        headers: { "X-PixelDance-Client": "1" },
+      });
+      if (!startResp.ok) {
+        throw new Error(await readErrorPayload(startResp, "Failed to start export"));
+      }
+      const startData = await startResp.json();
+      if (!startData.ok || !startData.sessionId) {
+        throw new Error(startData.error || "Missing export sessionId");
+      }
+      sessionId = startData.sessionId;
+
+      for (let frame = 0; frame < totalFrames; frame += 1) {
+        if (!isRenderingVideo) return;
+        await waitWhileContextLost();
+        exportFrameIndex = frame;
+        const tSec = frame / fps;
+        paintFrameAt(tSec);
+        await awaitAnimationFrame();
+        const pngBlob = await canvasToPngBlob(exportCanvas);
+        if (!pngBlob || pngBlob.size === 0) {
+          throw new Error(`Frame ${frame} PNG encode returned empty blob`);
+        }
+
+        const upResp = await fetch(`/api/export/frame?id=${encodeURIComponent(sessionId)}&frame=${frame}`, {
+          method: "POST",
+          headers: { "X-PixelDance-Client": "1", "Content-Type": "application/octet-stream" },
+          body: pngBlob,
+        });
+        if (!upResp.ok) {
+          throw new Error(await readErrorPayload(upResp, `Frame ${frame} upload failed`));
+        }
+
+        const pct = Math.min(100, ((frame + 1) / totalFrames) * 100);
+        renderBarFill.style.width = `${pct.toFixed(1)}%`;
+        renderMeta.textContent = `Frame ${frame + 1} / ${totalFrames} · ${tSec.toFixed(2)}s`;
+      }
+
+      renderStatus.textContent = "Muxing H.264 MP4 with FFmpeg...";
+      const finResp = await fetch(
+        `/api/export/finish?id=${encodeURIComponent(sessionId)}&fps=${fps}`,
+        { method: "POST", headers: { "X-PixelDance-Client": "1" } },
+      );
+      if (!finResp.ok) {
+        throw new Error(await readErrorPayload(finResp, "FFmpeg mux failed"));
+      }
+      const mp4Blob = await finResp.blob();
+      if (!mp4Blob || mp4Blob.size === 0) {
+        throw new Error("Server returned empty MP4 file");
+      }
+      const url = URL.createObjectURL(mp4Blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${activeProjectId}-${presetKey}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      finishRenderUI({ keepErrorModal: false });
+      isPlaying = true;
+      playBtn.textContent = "PAUSE";
+    } catch (err) {
+      showExportErrorInModal("FFmpeg Export Failed", err.message);
+    }
+    return;
+  }
+
+  // Mode B: Offline Manual Frame-by-Frame Capture (captureStream(0) + requestFrame)
+  renderStatus.textContent = `Offline Rendering ${preset.label} (${preset.w}×${preset.h})...`;
+  const stream = exportCanvas.captureStream(0);
+  const videoTrack = stream.getVideoTracks()[0];
+  if (!videoTrack || typeof videoTrack.requestFrame !== "function") {
+    showExportErrorInModal(
+      "Browser Capture Unsupported",
+      "CanvasCaptureMediaStreamTrack.requestFrame() is not supported in this browser. Switch to FFmpeg mode.",
+    );
+    return;
+  }
 
   if (audioEnabled && !audioUserMuted && audioDest) {
     for (const track of audioDest.stream.getAudioTracks()) {
@@ -3709,7 +4104,18 @@ async function startVideoRender() {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
   };
 
+  recorder.onerror = (ev) => {
+    const errMsg = ev?.error?.message || "MediaRecorder encoding error";
+    activeRecorder = null;
+    showExportErrorInModal("Browser Export Failed", errMsg);
+  };
+
   recorder.onstop = () => {
+    if (chunks.length === 0) {
+      activeRecorder = null;
+      showExportErrorInModal("Browser Export Failed", "Recorder stopped with 0 encoded video chunks.");
+      return;
+    }
     const ext = mimeType.includes("mp4") ? "mp4" : "webm";
     const blob = new Blob(chunks, { type: mimeType });
     const url = URL.createObjectURL(blob);
@@ -3721,73 +4127,44 @@ async function startVideoRender() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     activeRecorder = null;
-    finishRenderUI();
+    finishRenderUI({ keepErrorModal: false });
     isPlaying = true;
     playBtn.textContent = "PAUSE";
   };
 
-  lastStepIdx = -1;
-  currentTime = 0;
-  let frame = 0;
-
-  const paintFrameAt = (tSec) => {
-    currentTime = Math.min(DURATION - 0.001, Math.max(0, tSec));
-    renderer.setPixelRatio(1);
-    if (camera.aspect !== STAGE_W / STAGE_H) {
-      camera.aspect = STAGE_W / STAGE_H;
-      camera.updateProjectionMatrix();
-    }
-    updateSceneAtTime(currentTime, audioEnabled && !audioUserMuted);
-    const isVcExport = activeSceneId === "volcano-cartoon";
-    const isTitanicExport = activeSceneId === "titanic-1912";
-    const isLaikaExport = activeSceneId === "laika-space-dog";
-    const isDedicatedExport = isVcExport || isTitanicExport || isLaikaExport;
-    if (!isDedicatedExport) {
-      composer.render();
-    }
-    const dedicatedReel = isTitanicExport
-      ? ensureTitanicReel()
-      : isLaikaExport
-        ? ensureLaikaCartoonReel()
-        : isVcExport
-          ? ensureVolcanoCartoonReel()
-          : null;
-    const srcCanvas = dedicatedReel ? dedicatedReel.domElement : canvas;
-    const glCtx = dedicatedReel ? dedicatedReel.renderer.getContext() : renderer.getContext();
-    if (glCtx && typeof glCtx.finish === "function") {
-      glCtx.finish(); // Guarantee GPU completes render passes before copying to exportCanvas (eliminates black frames!)
-    }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = isDedicatedExport;
-    ctx.clearRect(0, 0, preset.w, preset.h);
-    ctx.drawImage(srcCanvas, 0, 0, srcCanvas.width, srcCanvas.height, 0, 0, preset.w, preset.h);
-    drawHudToExportCanvas(ctx, preset.w, preset.h, currentTime);
-  };
-
-  // Warm up initial WebGL frame & shader compile before MediaRecorder starts capturing
-  paintFrameAt(0);
-  await new Promise((r) => setTimeout(r, 80));
-  paintFrameAt(0);
   recorder.start(250);
 
-  const stepNextFrame = () => {
-    if (!isRenderingVideo) return;
-    frame += 1;
-    const tSec = frame / fps;
-    const pct = Math.min(100, (tSec / DURATION) * 100);
-    renderBarFill.style.width = `${pct.toFixed(1)}%`;
-    renderMeta.textContent = `${Math.min(DURATION, tSec).toFixed(2)}s / ${DURATION.toFixed(2)}s`;
+  try {
+    for (let frame = 0; frame < totalFrames; frame += 1) {
+      if (!isRenderingVideo) return;
+      await waitWhileContextLost();
+      exportFrameIndex = frame;
+      const tSec = frame / fps;
+      paintFrameAt(tSec);
+      // Emit frame immediately after synchronous 2D draw before yielding to RAF/timer
+      videoTrack.requestFrame();
+      await awaitAnimationFrame();
 
-    if (frame >= totalFrames) {
-      renderTimerId = null;
-      if (recorder.state !== "inactive") recorder.stop();
-      return;
+      const pct = Math.min(100, ((frame + 1) / totalFrames) * 100);
+      renderBarFill.style.width = `${pct.toFixed(1)}%`;
+      renderMeta.textContent = `Frame ${frame + 1} / ${totalFrames} · ${tSec.toFixed(2)}s`;
+
+      await new Promise((r) => {
+        renderTimerId = setTimeout(r, 1000 / fps);
+      });
     }
-    paintFrameAt(tSec);
-    renderTimerId = setTimeout(stepNextFrame, 1000 / fps);
-  };
+  } catch (err) {
+    if (recorder.state !== "inactive") {
+      recorder.onstop = null;
+      recorder.stop();
+    }
+    activeRecorder = null;
+    showExportErrorInModal("Browser Export Failed", err.message);
+    return;
+  }
 
-  renderTimerId = setTimeout(stepNextFrame, 1000 / fps);
+  renderTimerId = null;
+  if (recorder.state !== "inactive") recorder.stop();
 }
 
 renderBtn.addEventListener("click", startVideoRender);
@@ -3839,19 +4216,66 @@ const agQuotaNoteEl = document.getElementById("ag-quota-note");
 
 let agPollTimer = null;
 
-function appendChatMessage({ kind = "agent", role = "ANTIGRAVITY", text = "", meta = "" }) {
+function appendChatMessage({ kind = "agent", role = "ANTIGRAVITY", text = "", meta = "", state = "" }) {
   const card = document.createElement("div");
   card.className = `ag-msg ag-msg-${kind}`;
+
+  const roleRow = document.createElement("div");
+  roleRow.className = "ag-msg-head";
 
   const roleEl = document.createElement("div");
   roleEl.className = "ag-msg-role";
   roleEl.textContent = role;
 
+  const badgeEl = document.createElement("span");
+  badgeEl.className = "ag-msg-badge";
+  if (state === "loading") {
+    badgeEl.classList.add("is-loading");
+    badgeEl.textContent = "Loading response...";
+  } else if (state === "done") {
+    badgeEl.classList.add("is-done");
+    badgeEl.textContent = "Process Done";
+  } else {
+    badgeEl.hidden = true;
+  }
+
+  roleRow.append(roleEl, badgeEl);
+
   const textEl = document.createElement("div");
   textEl.className = "ag-msg-text";
   textEl.textContent = text;
 
-  card.append(roleEl, textEl);
+  card.append(roleRow, textEl);
+
+  const actionsEl = document.createElement("div");
+  actionsEl.className = "ag-msg-actions";
+  actionsEl.hidden = kind !== "agent" || !state;
+
+  const openFullBtn = document.createElement("button");
+  openFullBtn.type = "button";
+  openFullBtn.className = "ui-btn ui-btn-ghost ui-btn-xs ag-open-full-btn";
+  openFullBtn.textContent = "See full response in Antigravity ↗";
+  openFullBtn.addEventListener("click", async () => {
+    try {
+      await fetch("/api/antigravity/focus", {
+        method: "POST",
+        headers: { "X-PixelDance-Client": "1" },
+      });
+    } catch {
+      // Ignore if server unreachable
+    }
+  });
+
+  const reloadStageBtn = document.createElement("button");
+  reloadStageBtn.type = "button";
+  reloadStageBtn.className = "ui-btn ui-btn-cta-green ui-btn-xs ag-reload-btn";
+  reloadStageBtn.textContent = "Reload Stage";
+  reloadStageBtn.hidden = state !== "done";
+  reloadStageBtn.addEventListener("click", () => window.location.reload());
+
+  actionsEl.append(openFullBtn, reloadStageBtn);
+  card.appendChild(actionsEl);
+
   let metaEl = null;
   if (meta) {
     metaEl = document.createElement("div");
@@ -3862,7 +4286,7 @@ function appendChatMessage({ kind = "agent", role = "ANTIGRAVITY", text = "", me
 
   agChatLog.appendChild(card);
   agChatLog.scrollTop = agChatLog.scrollHeight;
-  return { card, textEl, metaEl };
+  return { card, textEl, metaEl, badgeEl, actionsEl, reloadStageBtn };
 }
 
 async function checkAntigravityHealth() {
@@ -3911,9 +4335,16 @@ function pollConversationStatus(convId, statusMsg, startedAtMs) {
       const elapsedSec = Math.max(0, Math.round((Date.now() - startedAtMs) / 1000));
 
       if (conv.runState === "RUN_STATE_RUNNING") {
+        if (statusMsg.badgeEl) {
+          statusMsg.badgeEl.hidden = false;
+          statusMsg.badgeEl.className = "ag-msg-badge is-loading";
+          statusMsg.badgeEl.textContent = `Loading response · ${elapsedSec}s`;
+        }
+        if (statusMsg.actionsEl) statusMsg.actionsEl.hidden = false;
+        if (statusMsg.reloadStageBtn) statusMsg.reloadStageBtn.hidden = true;
         statusMsg.textEl.textContent = conv.summary
           ? `Working: ${conv.summary}`
-          : "Antigravity is building your updated 120 BPM 9:16 scene...";
+          : "Loading Antigravity response — building scene in workspace...";
         if (statusMsg.metaEl) {
           statusMsg.metaEl.textContent = `ID: ${conv.id.slice(0, 8)} · RUNNING · ${elapsedSec}s`;
         }
@@ -3921,15 +4352,22 @@ function pollConversationStatus(convId, statusMsg, startedAtMs) {
         stopAgPolling();
         agStatusDot.classList.remove("running");
         agStartBtn.disabled = false;
-        agStartBtn.textContent = "START ▶";
-        statusMsg.textEl.textContent = conv.summary
-          ? `Done: ${conv.summary}`
-          : "Finished! Reloading stage...";
-        if (statusMsg.metaEl) {
-          statusMsg.metaEl.textContent = `ID: ${conv.id.slice(0, 8)} · ${conv.runState} · ${elapsedSec}s`;
+        agStartBtn.textContent = "Generate";
+        if (statusMsg.badgeEl) {
+          statusMsg.badgeEl.hidden = false;
+          statusMsg.badgeEl.className = "ag-msg-badge is-done";
+          statusMsg.badgeEl.textContent = "Process Done";
         }
-        if (!isRenderingVideo) {
-          setTimeout(() => window.location.reload(), 1200);
+        if (statusMsg.actionsEl) statusMsg.actionsEl.hidden = false;
+        if (statusMsg.reloadStageBtn) statusMsg.reloadStageBtn.hidden = false;
+        statusMsg.textEl.textContent = conv.summary
+          ? `${conv.summary}`
+          : "Process done! Your scene updates are ready.";
+        if (statusMsg.metaEl) {
+          statusMsg.metaEl.textContent = `ID: ${conv.id.slice(0, 8)} · DONE · ${elapsedSec}s`;
+        }
+        if (typeof initProjectMenu === "function") {
+          initProjectMenu().catch(() => {});
         }
       }
     } catch {
@@ -3960,7 +4398,8 @@ async function startAntigravityJob() {
   const statusMsg = appendChatMessage({
     kind: "agent",
     role: "ANTIGRAVITY",
-    text: `Starting live Antigravity build using ${activeStyleDef.label} (${activeStyleDef.blueprint})...`,
+    state: "loading",
+    text: `Loading Antigravity response (${activeStyleDef.label})...`,
     meta: `Model: ${agModelSelect.value.toUpperCase()} · Style: ${activeStyleDef.blueprint}`,
   });
 
@@ -3986,8 +4425,9 @@ async function startAntigravityJob() {
 
     const conv = data.conversation || {};
     agTopicInput.value = "";
-    agStartBtn.textContent = "RUNNING...";
-    statusMsg.textEl.textContent = `Live agent started (${conv.title || "Pixel Reel"}). Making changes in workspace...`;
+    agStartBtn.textContent = "Loading...";
+    statusMsg.textEl.textContent = `Loading Antigravity response (${conv.title || "Pixel Reel"})...`;
+    if (statusMsg.actionsEl) statusMsg.actionsEl.hidden = false;
     if (statusMsg.metaEl) {
       statusMsg.metaEl.textContent = `ID: ${(conv.id || "").slice(0, 8)} · ${conv.runState || "RUNNING"}`;
     }
@@ -3996,12 +4436,13 @@ async function startAntigravityJob() {
       pollConversationStatus(conv.id, statusMsg, Date.now());
     } else {
       agStartBtn.disabled = false;
-      agStartBtn.textContent = "START ▶";
+      agStartBtn.textContent = "Generate";
     }
   } catch (err) {
     agStartBtn.disabled = false;
-    agStartBtn.textContent = "START ▶";
+    agStartBtn.textContent = "Generate";
     statusMsg.card.className = "ag-msg ag-msg-err";
+    if (statusMsg.badgeEl) statusMsg.badgeEl.hidden = true;
     statusMsg.textEl.textContent = `Could not start Antigravity task: ${err.message}`;
   }
 }
@@ -4242,6 +4683,7 @@ function applyProjectData(rawProj) {
       : { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1 };
   }
   syncTextTransformControls();
+applyInspectHighlight();
   applyAllTextTransforms();
 
   VOICEOVER_CUES = structuredClone(proj.storyboard.voiceoverCues);
