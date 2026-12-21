@@ -271,9 +271,75 @@ function resolveHudLayerTarget(target) {
   return { key: null, el: null };
 }
 
+const MAX_UNDO_STEPS = 50;
+const undoStack = [];
+const redoStack = [];
+
+function captureWorkspaceSnapshot() {
+  return {
+    textTransforms: structuredClone(textTransforms),
+    layerVisibility: { ...layerVisibility },
+    activeTopicBanner,
+    voiceoverCues: structuredClone(VOICEOVER_CUES),
+    popCues: structuredClone(POP_CUES),
+    calloutCues: structuredClone(CALLOUT_CUES),
+  };
+}
+
+function pushUndoSnapshot() {
+  const snap = captureWorkspaceSnapshot();
+  const serialized = JSON.stringify(snap);
+  const top = undoStack[undoStack.length - 1];
+  if (top && JSON.stringify(top) === serialized) return;
+  undoStack.push(snap);
+  if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+  redoStack.length = 0;
+}
+
+function applyWorkspaceSnapshot(snap) {
+  if (!snap) return;
+  for (const k of TEXT_TRANSFORM_KEYS) {
+    textTransforms[k] = snap.textTransforms?.[k]
+      ? clampTextTransform(snap.textTransforms[k])
+      : { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1, textColor: "", boxColor: "" };
+  }
+  if (snap.layerVisibility) {
+    for (const k of Object.keys(layerVisibility)) {
+      if (typeof snap.layerVisibility[k] === "boolean") {
+        layerVisibility[k] = snap.layerVisibility[k];
+      }
+    }
+  }
+  if (typeof snap.activeTopicBanner === "string") {
+    activeTopicBanner = snap.activeTopicBanner;
+  }
+  if (Array.isArray(snap.voiceoverCues)) VOICEOVER_CUES = structuredClone(snap.voiceoverCues);
+  if (Array.isArray(snap.popCues)) POP_CUES = structuredClone(snap.popCues);
+  if (Array.isArray(snap.calloutCues)) CALLOUT_CUES = structuredClone(snap.calloutCues);
+  if (typeof syncLayerButtons === "function") syncLayerButtons();
+  syncTextTransformControls();
+  applyInspectHighlight();
+  applyAllTextTransforms();
+  if (typeof updateSceneAtTime === "function") updateSceneAtTime(currentTime, false);
+  if (typeof scheduleAutosave === "function") scheduleAutosave();
+}
+
+function performUndo() {
+  if (undoStack.length === 0) return;
+  redoStack.push(captureWorkspaceSnapshot());
+  applyWorkspaceSnapshot(undoStack.pop());
+}
+
+function performRedo() {
+  if (redoStack.length === 0) return;
+  undoStack.push(captureWorkspaceSnapshot());
+  applyWorkspaceSnapshot(redoStack.pop());
+}
+
 function commitInlineEdit(key, newText) {
   const clean = (newText || "").replace(/\r/g, "").trim();
   if (!clean) return;
+  pushUndoSnapshot();
   if (key === "banner") {
     activeTopicBanner = clean;
     if (topicInputEl) topicInputEl.value = clean;
@@ -375,6 +441,7 @@ if (stageFrameForInspect) {
     if (!dragState.moved && Math.hypot(dx, dy) < 3) return;
     if (!dragState.moved) {
       dragState.moved = true;
+      pushUndoSnapshot();
       dragState.el.classList.add("is-dragging");
     }
     const rect = stageFrameForInspect.getBoundingClientRect();
@@ -461,6 +528,7 @@ window.addEventListener("keydown", (e) => {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
   if (!inspectedLayerKey || document.body.classList.contains("clean-mode") || isRenderingVideo) return;
   e.preventDefault();
+  pushUndoSnapshot();
   const prev = textTransforms[inspectedLayerKey] || { scale: 1, x: 0, y: 0, textColor: "", boxColor: "" };
   textTransforms[inspectedLayerKey] = clampTextTransform({
     ...prev,
@@ -490,11 +558,11 @@ const onTextTransformInput = () => {
   applyAllTextTransforms();
   scheduleAutosave();
 };
-if (textScaleSliderEl) textScaleSliderEl.addEventListener("input", onTextTransformInput);
-if (textXSliderEl) textXSliderEl.addEventListener("input", onTextTransformInput);
-if (textYSliderEl) textYSliderEl.addEventListener("input", onTextTransformInput);
-if (textOpacitySliderEl) textOpacitySliderEl.addEventListener("input", onTextTransformInput);
-if (boxOpacitySliderEl) boxOpacitySliderEl.addEventListener("input", onTextTransformInput);
+for (const sliderEl of [textScaleSliderEl, textXSliderEl, textYSliderEl, textOpacitySliderEl, boxOpacitySliderEl]) {
+  if (!sliderEl) continue;
+  sliderEl.addEventListener("pointerdown", () => pushUndoSnapshot());
+  sliderEl.addEventListener("input", onTextTransformInput);
+}
 
 const onTextColorChange = () => {
   if (!textColorPickerEl) return;
@@ -504,6 +572,7 @@ const onTextColorChange = () => {
   scheduleAutosave();
 };
 if (textColorPickerEl) {
+  textColorPickerEl.addEventListener("pointerdown", () => pushUndoSnapshot());
   textColorPickerEl.addEventListener("input", onTextColorChange);
   textColorPickerEl.addEventListener("change", onTextColorChange);
 }
@@ -515,11 +584,13 @@ const onBoxColorChange = () => {
   scheduleAutosave();
 };
 if (boxColorPickerEl) {
+  boxColorPickerEl.addEventListener("pointerdown", () => pushUndoSnapshot());
   boxColorPickerEl.addEventListener("input", onBoxColorChange);
   boxColorPickerEl.addEventListener("change", onBoxColorChange);
 }
 if (clearColorsBtnEl) {
   clearColorsBtnEl.addEventListener("click", () => {
+    pushUndoSnapshot();
     const key = inspectedLayerKey || textTargetSelectEl?.value || "banner";
     textTransforms[key] = clampTextTransform({ ...textTransforms[key], textColor: "", boxColor: "" });
     syncTextTransformControls();
@@ -530,6 +601,7 @@ if (clearColorsBtnEl) {
 
 if (textResetBtnEl) {
   textResetBtnEl.addEventListener("click", () => {
+    pushUndoSnapshot();
     const key = textTargetSelectEl?.value || "banner";
     textTransforms[key] = { scale: 1, x: 0, y: 0, textOpacity: 1, boxOpacity: 1, textColor: "", boxColor: "" };
     syncTextTransformControls();
@@ -3599,6 +3671,7 @@ function syncLayerButtons() {
 
 for (const btn of layerBtns) {
   btn.addEventListener("click", () => {
+    pushUndoSnapshot();
     const key = btn.dataset.layer;
     layerVisibility[key] = !layerVisibility[key];
     syncLayerButtons();
@@ -3608,6 +3681,7 @@ for (const btn of layerBtns) {
 }
 
 toggleAllTextBtn.addEventListener("click", () => {
+  pushUndoSnapshot();
   const anyVisible = Object.values(layerVisibility).some(Boolean);
   const next = !anyVisible;
   for (const key of Object.keys(layerVisibility)) {
@@ -4871,6 +4945,8 @@ applyInspectHighlight();
   }
 
   projectFilePathEl.textContent = `projects/${activeProjectId}.pdpv`;
+  undoStack.length = 0;
+  redoStack.length = 0;
   updateSceneAtTime(currentTime, false);
   return proj;
 }
@@ -5227,12 +5303,22 @@ codeApplyBtn.addEventListener("click", async () => {
 });
 
 window.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+  const isMod = e.metaKey || e.ctrlKey;
+  const keyLower = e.key.toLowerCase();
+  const inTextInput = ["TEXTAREA", "INPUT", "SELECT"].includes(e.target?.tagName) || e.target?.isContentEditable;
+  if (isMod && keyLower === "z" && !inTextInput) {
+    e.preventDefault();
+    if (e.shiftKey) performRedo();
+    else performUndo();
+  } else if (isMod && keyLower === "y" && !inTextInput) {
+    e.preventDefault();
+    performRedo();
+  } else if (isMod && keyLower === "s") {
     e.preventDefault();
     saveActiveProject();
   } else if (
-    e.key.toLowerCase() === "d" &&
-    !["TEXTAREA", "INPUT", "SELECT"].includes(e.target?.tagName)
+    keyLower === "d" &&
+    !inTextInput
   ) {
     setDarkUiMode(!document.body.classList.contains("dark-ui"));
   } else if (e.key === "Escape" && !codeModalEl.hidden) {

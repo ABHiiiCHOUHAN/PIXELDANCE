@@ -61,7 +61,7 @@
       }
     ]
   },
-  "updatedAt": "2026-12-21T19:41:48.849714+00:00",
+  "updatedAt": "2026-12-21T19:55:49.089946+00:00",
   "settings": {
     "audioEnabled": true,
     "renderResolution": "2k",
@@ -75,11 +75,11 @@
     },
     "textTransforms": {
       "banner": {
-        "scale": 1.45,
+        "scale": 1,
         "x": 0,
-        "y": 17.2,
+        "y": 0,
         "textOpacity": 1,
-        "boxOpacity": 0,
+        "boxOpacity": 1,
         "textColor": "",
         "boxColor": ""
       },
@@ -103,8 +103,8 @@
       },
       "captions": {
         "scale": 2,
-        "x": 0,
-        "y": -12.7,
+        "x": 24.1,
+        "y": -11.8,
         "textOpacity": 1,
         "boxOpacity": 0.55,
         "textColor": "#e1c57f",

@@ -17,6 +17,6 @@
   "zelva-previs": {
     "label": "Zelva 3D Previs (Flow)",
     "blueprint": "docs/styles/zelva_previs_style.md",
-    "font": "\"Space Grotesk\", \"Inter\", sans-serif"
+    "font": "\"Press Start 2P\", \"Courier New\", monospace"
   }
 }
